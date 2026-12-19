@@ -1,0 +1,813 @@
+---
+import Base from "../layouts/Base.astro";
+import SearchBar from "../components/SearchBar.astro";
+import ArbeitCard from "../components/ArbeitCard.astro";
+import EmptyState from "../components/EmptyState.astro";
+import Particles from "../components/Particles.astro";
+import PixelForm from "../components/PixelForm.astro";
+import { formSvg, formVerhaeltnis, type Form } from "../data/formen";
+import { TYPEN, TYP_TON, tonStil, type Ton, type TypId } from "../data/filter";
+import { alleArbeiten, lehrerAus } from "../lib/arbeiten";
+
+const email = "examenteam@proton.me";
+
+const arbeiten = await alleArbeiten();
+const neueste = arbeiten.slice(0, 6);
+const lehrer = lehrerAus(arbeiten);
+
+// Ausschnitt oben rechts in der Kachel, je Arbeitstyp eine Form aus Vierecken
+const AUSSCHNITT: Record<TypId, Form> = {
+  arbeit: "stern",
+  test: "dreieck",
+};
+const AUSSCHNITT_BREITE = 112; // px
+
+const ausschnittStil = (id: TypId) => {
+  const form = AUSSCHNITT[id];
+  const hoehe = Math.round(AUSSCHNITT_BREITE / formVerhaeltnis(form));
+  return `--hole: url("${formSvg(form)}"); --hole-w: ${AUSSCHNITT_BREITE}px; --hole-h: ${hoehe}px`;
+};
+
+const typBeschreibung: Record<TypId, string> = {
+  arbeit: "Die großen. Klassenarbeiten und Klausuren.",
+  test: "Die kleinen. Gut für zwischendurch.",
+};
+
+const schritte = [
+  {
+    titel: "Aussuchen.",
+    text: "Klasse, Fach und Typ wählen. Mehr braucht es nicht.",
+    ton: "lavender" as Ton,
+  },
+  {
+    titel: "Ansehen.",
+    text: "Im Browser durchblättern oder als PDF ausdrucken.",
+    ton: "sky" as Ton,
+  },
+  {
+    titel: "Üben.",
+    text: "Arbeit schreiben, mit der Lösung vergleichen, Lücken finden.",
+    ton: "mint" as Ton,
+  },
+];
+
+// Was gerade passiert. Neue Einträge einfach oben hinzufügen,
+// z. B. { wann: "01.12.2026", text: "Die ersten Arbeiten sind online." }
+const neuigkeiten: { wann: string; text: string }[] = [];
+
+const faq = [
+  {
+    frage: "Kostet das was?",
+    antwort: "Nein. Und anmelden musst du dich auch nicht.",
+  },
+  {
+    frage: "Woher kommen die Arbeiten?",
+    antwort: "Von Lehrer*innen, die uns ihre alten Arbeiten geben. Wir stellen nur online, wo die Lehrkraft zugestimmt hat.",
+  },
+  {
+    frage: "Gibt es auch Lösungen?",
+    antwort: "Bei manchen ja. Wenn es eine gibt, findest du sie direkt bei der Arbeit.",
+  },
+  {
+    frage: "Ich habe noch alte Arbeiten. Wollt ihr die?",
+    antwort: `Gerne. Schreib uns an ${email}. Wir fragen dann bei der Lehrkraft nach, ob wir sie veröffentlichen dürfen.`,
+  },
+  {
+    frage: "Eine Arbeit soll wieder raus. Was jetzt?",
+    antwort: `Kurze Mail an ${email} mit der Arbeit, um die es geht. Wir nehmen sie so schnell wie möglich offline.`,
+  },
+];
+---
+
+<Base>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-wrap">
+      <!-- Formen aus Vierecken, nur auf breiten Bildschirmen -->
+      <PixelForm form="stern" farbe="butter" pixel={9} class="deko deko-stern" />
+      <PixelForm form="raute" farbe="lavender" pixel={8} class="deko deko-raute" />
+      <PixelForm form="dreieck" farbe="mint" pixel={7} class="deko deko-dreieck" />
+
+      <h1 data-particles>
+        Was möchtest du heute <em class="mark">lernen?</em>
+      </h1>
+      <p class="lead">Alte Arbeiten und Tests. Zum Üben, bevor es zählt.</p>
+
+      <div class="search-wrap">
+        <SearchBar lehrer={lehrer} verstecken={["lehrer"]} />
+      </div>
+    </div>
+  </section>
+
+  <!-- Warum es EXAM gibt -->
+  <section class="wrap">
+    <div class="statement sheet">
+      <p class="h-display">
+        Vor jeder Arbeit dasselbe.{" "}
+        <span class="dim">
+          Buch auf, Aufgaben suchen, und am Ende mehr Zeit mit Suchen verbracht
+          als mit Lernen.
+        </span>{" "}
+        Dabei stehen die besten Übungsaufgaben längst in alten Arbeiten.{" "}
+        <span class="dim">Wir sammeln sie für dich.</span>
+      </p>
+      <span class="spec">euer exam-team</span>
+    </div>
+  </section>
+
+  <!-- Neue Arbeiten -->
+  <section class="section" id="neu">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h-display">Frisch hochgeladen.</h2>
+        {neueste.length > 0 && <a class="link" href="/arbeiten">alle arbeiten</a>}
+      </div>
+
+      {
+        neueste.length > 0 ? (
+          <div class="grid-cards">
+            {neueste.map((a) => <ArbeitCard arbeit={a} />)}
+          </div>
+        ) : (
+          <EmptyState
+            titel="Hier kommen bald die ersten Arbeiten hin."
+            text="Wir sammeln gerade. Sobald etwas online ist, siehst du es hier zuerst."
+          />
+        )
+      }
+    </div>
+  </section>
+
+  <!-- So geht's -->
+  <section class="section" id="so-gehts">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h-display">So funktioniert's.</h2>
+      </div>
+
+      <div class="steps">
+        {
+          schritte.map((s, i) => (
+            <div class="step" style={tonStil(s.ton)}>
+              <button
+                class="flip-toggle"
+                type="button"
+                aria-pressed="false"
+                aria-label={`Schritt ${i + 1} umdrehen`}
+              />
+              <div class="flip">
+                <div class="face face-num cut" aria-hidden="true">
+                  <span class="num">{i + 1}</span>
+                </div>
+                <article class="face face-content cut">
+                  <div class="visual" aria-hidden="true">
+                    {i === 0 && (
+                      <div class="v-chips">
+                        <span>Klasse 8</span>
+                        <span class="on">Mathematik</span>
+                        <span>Fr. Becker</span>
+                        <span class="on">Arbeit</span>
+                      </div>
+                    )}
+                    {i === 1 && (
+                      <div class="v-paper">
+                        <b>Mathe-Arbeit Nr. 2</b>
+                        <i />
+                        <i />
+                        <i class="hl" />
+                        <i />
+                        <i class="short" />
+                      </div>
+                    )}
+                    {i === 2 && (
+                      <ul class="v-check">
+                        <li class="done">Aufgabe 1</li>
+                        <li class="done">Aufgabe 2</li>
+                        <li>Aufgabe 3</li>
+                      </ul>
+                    )}
+                  </div>
+                  <h3>{s.titel}</h3>
+                  <p>{s.text}</p>
+                </article>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Arbeitstypen -->
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h-display">Arbeitstypen.</h2>
+        <PixelForm form="raute" farbe="sky" pixel={6} class="deko-inline" />
+      </div>
+
+      <div class="types">
+        {
+          (Object.keys(TYPEN) as TypId[]).map((id) => (
+            <a
+              class="type"
+              href={`/arbeiten?typ=${id}`}
+              style={`${tonStil(TYP_TON[id])}; ${ausschnittStil(id)}`}
+            >
+              <h3 class="h-display">{TYPEN[id]}</h3>
+              <p>{typBeschreibung[id]}</p>
+              <span class="link">ansehen</span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Neuigkeiten -->
+  <section class="section news-section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 class="h-display">Neuigkeiten.</h2>
+      </div>
+      {
+        neuigkeiten.length > 0 ? (
+          <ol class="news sheet">
+            {neuigkeiten.map((n) => (
+              <li>
+                <span class="spec">{n.wann}</span>
+                <span>{n.text}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <EmptyState
+            titel="Noch keine Neuigkeiten."
+            text="Sobald sich etwas tut, steht es hier."
+          />
+        )
+      }
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq">
+    <div class="wrap faq-wrap">
+      <div class="section-head faq-head">
+        <h2 class="h-display">Fragen.</h2>
+      </div>
+      <div class="faq">
+        {
+          faq.map((f) => (
+            <details>
+              <summary>{f.frage}</summary>
+              <p>{f.antwort}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Abschluss -->
+  <section class="wrap">
+    <div class="cta cut">
+      <PixelForm form="stern" farbe="peach" pixel={8} class="deko deko-cta" />
+      <h2 class="h-display">
+        Die nächste richtige Arbeit ist <em class="mark">näher</em>, als du denkst!
+      </h2>
+      <a class="btn btn-paper" href="/arbeiten">Arbeit finden</a>
+    </div>
+  </section>
+  <Particles />
+</Base>
+
+<script>
+  // Flip-Karten: Jedes Hovern mit der Maus dreht die Karte um,
+  // das erste Mal auf die Rückseite, das nächste Mal wieder zurück.
+  // Auf Touch-Geräten und per Tastatur dreht der Button über der Karte um.
+  for (const card of document.querySelectorAll<HTMLElement>(".step")) {
+    const button = card.querySelector<HTMLButtonElement>(".flip-toggle")!;
+    let letzteMaus = false;
+
+    const drehe = () => {
+      const umgedreht = !card.classList.contains("flipped");
+      card.classList.toggle("flipped", umgedreht);
+      button.setAttribute("aria-pressed", String(umgedreht));
+    };
+
+    card.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse") drehe();
+    });
+    button.addEventListener("pointerdown", (e) => {
+      letzteMaus = e.pointerType === "mouse";
+    });
+    button.addEventListener("click", () => {
+      // Mit der Maus dreht schon das Hovern, ein Klick soll nicht noch einmal drehen.
+      // Enter und Leertaste lösen ebenfalls "click" aus, dann ist letzteMaus false.
+      if (!letzteMaus) drehe();
+      letzteMaus = false;
+    });
+  }
+</script>
+
+<style>
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 128px 0 64px;
+    text-align: center;
+  }
+  .hero-wrap {
+    position: relative;
+  }
+
+  /* ---------- Formen aus Vierecken ---------- */
+  :global(.deko) {
+    position: absolute;
+  }
+  :global(.deko-stern) {
+    left: 3%;
+    top: -24px;
+  }
+  :global(.deko-raute) {
+    right: 4%;
+    top: 110px;
+  }
+  :global(.deko-dreieck) {
+    left: 9%;
+    top: 290px;
+  }
+  :global(.deko-cta) {
+    right: 7%;
+    top: 44px;
+  }
+  :global(.deko-inline) {
+    align-self: center;
+  }
+  /* Erst ab 1200 px ist neben Überschrift und Suchleiste genug Platz.
+     !important, weil PixelForm selbst display: block setzt. */
+  @media (max-width: 1199px) {
+    :global(.pixel-form.deko) {
+      display: none !important;
+    }
+  }
+  /* Überschrift in Dot-Matrix, angelehnt an Nothing.
+     Gewicht 700, damit die einzelnen Punkte sich nicht berühren
+     (sonst erkennt die Partikel-Logik sie nicht sauber). */
+  h1 {
+    margin: 0 auto;
+    max-width: 12ch;
+    font-family: var(--f-dot);
+    font-weight: 700;
+    font-size: clamp(46px, 8.4vw, 108px);
+    line-height: 0.98;
+    letter-spacing: -0.01em;
+  }
+  .lead {
+    margin: 24px auto 0;
+    font-size: clamp(18px, 2vw, 22px);
+    color: var(--page-muted);
+  }
+  .search-wrap {
+    margin: 44px auto 0;
+    max-width: 760px;
+    text-align: left;
+  }
+
+  /* ---------- Warum es EXAM gibt ---------- */
+  .statement {
+    padding: clamp(32px, 6vw, 72px);
+  }
+  .statement p {
+    max-width: 30ch;
+    font-size: clamp(26px, 3.6vw, 42px);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+  }
+  .statement .dim {
+    color: var(--faint);
+  }
+  .statement .spec {
+    display: block;
+    margin-top: 28px;
+  }
+
+  /* ---------- Neue Arbeiten ---------- */
+  .grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  /* ---------- So geht's: Flip-Karten ---------- */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .step {
+    position: relative;
+    perspective: 1400px;
+    cursor: pointer;
+    border-radius: 28px 0 var(--radius-lg) var(--radius-lg);
+  }
+  /* Unsichtbarer Button über der ganzen Karte, für Touch und Tastatur */
+  .flip-toggle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .flip {
+    position: relative;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .step.flipped .flip {
+    transform: rotateY(180deg);
+  }
+  .face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    /* oben links rund, oben rechts scharf, unten wie gehabt (rechts abgeschnitten) */
+    border-radius: 28px 0 var(--radius-lg) var(--radius-lg);
+  }
+  /* Vorderseite: dunkel mit weißer Zahl */
+  .face-num {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+  /* Ziffer in Dot-Matrix, wie eine LED-Anzeige */
+  .num {
+    font-family: var(--f-dot);
+    font-weight: 900;
+    font-size: clamp(150px, 17vw, 220px);
+    line-height: 1;
+  }
+  /* Rückseite: Pastellfläche mit Inhalt */
+  .face-content {
+    height: 100%;
+    padding: 14px 14px 28px;
+    background: var(--tone);
+    color: var(--ink);
+    transform: rotateY(180deg);
+  }
+  .visual {
+    height: 176px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+    display: grid;
+    place-items: center;
+    margin-bottom: 22px;
+    overflow: hidden;
+  }
+  .face-content h3,
+  .face-content p {
+    padding: 0 12px;
+  }
+  .face-content h3 {
+    font-family: var(--f-display);
+    font-weight: 800;
+    font-size: 26px;
+    letter-spacing: -0.025em;
+  }
+  .face-content p {
+    margin-top: 4px;
+    color: var(--text-2);
+  }
+
+  /* Kleine Oberflächen-Ausschnitte auf der Rückseite */
+  .v-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    max-width: 230px;
+  }
+  .v-chips span {
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-family: var(--f-label);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .v-chips .on {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .v-paper {
+    width: 150px;
+    height: 190px;
+    margin-top: 56px;
+    padding: 16px;
+    display: grid;
+    align-content: start;
+    gap: 9px;
+    background: var(--paper);
+    border-radius: 2px;
+  }
+  .v-paper b {
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .v-paper i {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .v-paper .hl {
+    background: var(--butter-pop);
+    height: 8px;
+  }
+  .v-paper .short {
+    width: 55%;
+  }
+  .v-check {
+    list-style: none;
+    display: grid;
+    gap: 6px;
+    width: 200px;
+  }
+  .v-check li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--paper);
+    border-radius: 2px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .v-check li::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--faint);
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .v-check .done {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .v-check .done::before {
+    border-color: var(--ink);
+    background: var(--ink)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
+      center / 10px no-repeat;
+  }
+
+  /* ---------- Arbeitstypen ---------- */
+  /* Zwei große Kacheln: Arbeit und Test */
+  .types {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .type {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 340px;
+    padding: 32px;
+    background: var(--tone);
+    color: var(--ink);
+    border-radius: var(--radius-lg);
+    text-decoration: none;
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .type:hover {
+    transform: translateY(-4px);
+  }
+  /* Ausschnitt in Form von Vierecken oben rechts.
+     Gefüllt mit der Seitenfarbe, damit er wie ein Loch wirkt, aber ohne Punktraster. */
+  .type::after {
+    content: "";
+    position: absolute;
+    top: 32px;
+    right: 32px;
+    width: var(--hole-w);
+    height: var(--hole-h);
+    background: var(--bg);
+    -webkit-mask: var(--hole) center / contain no-repeat;
+    mask: var(--hole) center / contain no-repeat;
+    pointer-events: none;
+  }
+  .type h3 {
+    margin-top: auto;
+    font-size: clamp(44px, 6vw, 76px);
+  }
+  /* Immer Platz für zwei Zeilen, damit Überschrift und Link in beiden Kacheln gleich hoch sitzen */
+  .type p {
+    max-width: 30ch;
+    min-height: 3em;
+    margin-top: 10px;
+    color: var(--text-2);
+    font-size: 18px;
+  }
+  .type .link {
+    margin-top: 22px;
+    font-size: 15px;
+    color: var(--brand-deep);
+  }
+
+  /* ---------- Neuigkeiten ---------- */
+  .news-section {
+    padding-top: 0;
+  }
+  .news {
+    list-style: none;
+    overflow: hidden;
+  }
+  .news li {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 16px;
+    padding: 18px 28px;
+  }
+  .news li + li {
+    border-top: var(--border);
+  }
+  .news .spec {
+    padding-top: 2px;
+  }
+
+  /* ---------- FAQ ---------- */
+  .faq-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1.7fr;
+    gap: 48px;
+    align-items: start;
+  }
+  .faq-head {
+    position: sticky;
+    top: 112px;
+  }
+  .faq {
+    border-top: var(--border);
+  }
+  details {
+    border-bottom: var(--border);
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 0;
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.015em;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    /* Plus aus zwei Linien, damit es exakt mittig sitzt */
+    content: "";
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background:
+      linear-gradient(var(--ink), var(--ink)) center / 11px 1.5px no-repeat,
+      linear-gradient(var(--ink), var(--ink)) center / 1.5px 11px no-repeat,
+      var(--tile);
+    transition:
+      transform 0.25s,
+      background-color 0.2s;
+  }
+  summary:hover::after {
+    background-color: var(--sky);
+  }
+  details[open] summary::after {
+    transform: rotate(45deg);
+  }
+  details p {
+    padding: 0 48px 24px 0;
+    color: var(--page-muted);
+  }
+
+  /* ---------- Abschluss ---------- */
+  .cta {
+    position: relative;
+    /* großer, flacher Schnitt unten rechts */
+    --cut-x: 300px;
+    --cut-y: 180px;
+    margin: 16px 0 120px;
+    padding: 96px 32px;
+    text-align: center;
+    background: var(--solid);
+    color: var(--on-solid);
+    border-radius: var(--radius-lg);
+  }
+  .cta h2 {
+    font-size: clamp(34px, 5.6vw, 68px);
+    max-width: 15ch;
+    margin: 0 auto;
+  }
+  .cta .mark {
+    --mark: var(--mark-on-solid);
+  }
+  /* Heller Button auf der dunklen Fläche, in beiden Modi */
+  .cta .btn {
+    margin-top: 40px;
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .cta .btn:hover {
+    background: var(--lavender);
+    color: var(--ink);
+  }
+
+  /* Bei "Bewegung reduzieren": überblenden statt drehen */
+  @media (prefers-reduced-motion: reduce) {
+    .flip,
+    .step.flipped .flip,
+    .face-content {
+      transform: none;
+    }
+    .face {
+      transition: opacity 0.2s ease-out;
+    }
+    .face-content {
+      opacity: 0;
+    }
+    .step.flipped .face-content {
+      opacity: 1;
+    }
+    .step.flipped .face-num {
+      opacity: 0;
+    }
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .steps {
+      grid-template-columns: 1fr;
+    }
+    .faq-wrap {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .faq-head {
+      position: static;
+    }
+  }
+  @media (max-width: 640px) {
+    .hero {
+      padding: 72px 0 48px;
+    }
+    /* Auf dem Handy ist Dot-Matrix zu schwer lesbar: normale Schrift, ohne Partikel */
+    h1 {
+      font-family: var(--f-display);
+      font-weight: 800;
+      font-size: clamp(38px, 11vw, 52px);
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+    }
+    .types {
+      grid-template-columns: 1fr;
+    }
+    .type {
+      min-height: 260px;
+      padding: 24px;
+    }
+    .type p {
+      min-height: 0;
+    }
+    .type::after {
+      top: 24px;
+      right: 24px;
+      width: calc(var(--hole-w) * 0.7);
+      height: calc(var(--hole-h) * 0.7);
+    }
+    .news li {
+      grid-template-columns: 1fr;
+      gap: 2px;
+      padding: 16px 20px;
+    }
+    .cta {
+      --cut-x: 140px;
+      --cut-y: 84px;
+      padding: 64px 20px;
+      margin-bottom: 72px;
+    }
+  }
+</style>

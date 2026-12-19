@@ -1,0 +1,138 @@
+---
+// Gemeinsames Popup im EXAM-Stil. Inhalt kommt über den Slot,
+// eigene Buttons über <Fragment slot="actions">.
+
+interface Props {
+  id: string;
+  titel: string;
+  tag?: string;
+}
+
+const { id, titel, tag = "vorschau" } = Astro.props;
+---
+
+<dialog id={id} class="notice" aria-labelledby={`${id}-title`}>
+  <div class="content">
+    <span class="spec">{tag}</span>
+    <h2 id={`${id}-title`} class="h-display">{titel}</h2>
+    <div class="text">
+      <slot />
+    </div>
+    <div class="actions">
+      <slot name="actions">
+        <button class="btn btn-ink" type="button" data-close autofocus>Okay</button>
+      </slot>
+    </div>
+  </div>
+  <button class="close" type="button" data-close aria-label="Hinweis schließen"></button>
+</dialog>
+
+<style>
+  dialog {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    color: var(--ink);
+    background: var(--paper);
+    border: var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--float);
+  }
+  dialog[open] {
+    animation: notice-in 0.25s ease-out;
+  }
+  dialog::backdrop {
+    background: var(--backdrop);
+  }
+
+  @keyframes notice-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  .content {
+    padding: 36px 36px 32px;
+  }
+
+
+  h2 {
+    margin: 14px 0 18px;
+    padding-right: 24px;
+    font-size: clamp(26px, 5vw, 34px);
+    line-height: 1.08;
+  }
+
+  .text :global(p) {
+    color: var(--text-2);
+    font-size: 16px;
+  }
+  .text :global(p + p) {
+    margin-top: 12px;
+  }
+  .text :global(a) {
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration-color: var(--brand);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .text :global(.sign) {
+    margin-top: 16px;
+    font-family: var(--f-display);
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  .close {
+    position: absolute;
+    top: 26px;
+    right: 22px;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    background:
+      linear-gradient(var(--ink), var(--ink)) center / 12px 1.5px no-repeat,
+      linear-gradient(var(--ink), var(--ink)) center / 1.5px 12px no-repeat,
+      var(--tile);
+    transform: rotate(45deg);
+    transition: background-color 0.2s;
+  }
+  .close:hover {
+    background-color: var(--lavender);
+  }
+
+  @media (max-width: 520px) {
+    .content {
+      padding: 24px 20px;
+    }
+    .actions :global(.btn) {
+      flex: 1;
+    }
+  }
+</style>
+
+<script>
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog.notice")) {
+    for (const btn of dialog.querySelectorAll("[data-close]")) {
+      btn.addEventListener("click", () => dialog.close());
+    }
+    // Klick auf den abgedunkelten Hintergrund schließt ebenfalls
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+  }
+</script>

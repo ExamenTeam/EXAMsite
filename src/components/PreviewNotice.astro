@@ -1,0 +1,51 @@
+---
+// Hinweis-Popup für die Vorschau-Phase. Erscheint einmal pro Browser-Sitzung.
+// Zum Entfernen einfach <PreviewNotice /> aus layouts/Base.astro löschen.
+import NoticeDialog from "./NoticeDialog.astro";
+
+const email = "examenteam@proton.me";
+---
+
+<NoticeDialog id="preview-notice" titel="Hey, schön, dass du schon hier bist!">
+  <p>
+    Das hier ist eine Vorschau der EXAM-Seite. Wenn das Projekt fertiggestellt
+    ist, wird die Seite so aussehen. Damit wir das Projekt umsetzen können,
+    brauchen wir aber die Unterstützung von Lehrer*innen, die uns ihre Arbeiten
+    und Tests zur Verfügung stellen, damit wir sie hier veröffentlichen können.
+  </p>
+  <p>
+    Wenn du also zufällig Lehrer oder Lehrerin bist und bereit wärst, deine
+    alten Klassenarbeiten für unser Projekt zu veröffentlichen, schreib uns
+    gerne an <a href={`mailto:${email}`}>{email}</a>!
+  </p>
+  <p>
+    Wir glauben fest daran, dass wir dieses Projekt umsetzen können, und
+    hoffen, ihr tut das auch!
+  </p>
+  <p class="sign">Euer EXAM-Team</p>
+
+  <Fragment slot="actions">
+    <a class="btn btn-paper" href={`mailto:${email}`}>Uns schreiben</a>
+    <button class="btn btn-ink" type="button" data-close autofocus>
+      Zur Vorschau
+    </button>
+  </Fragment>
+</NoticeDialog>
+
+<script>
+  const dialog = document.getElementById("preview-notice") as HTMLDialogElement;
+  const KEY = "exam-preview-notice-seen";
+
+  let gesehen = false;
+  try {
+    gesehen = sessionStorage.getItem(KEY) === "1";
+  } catch {}
+
+  if (!gesehen) dialog.showModal();
+
+  dialog.addEventListener("close", () => {
+    try {
+      sessionStorage.setItem(KEY, "1");
+    } catch {}
+  });
+</script>

@@ -1,0 +1,332 @@
+/* ---------- Farben: Light Mode (Standard) ---------- */
+:root {
+  color-scheme: light;
+
+  /* Pastelltöne für Flächen */
+  --lavender: #d9d1ef;
+  --mint: #cbe6d6;
+  --peach: #f6d5c3;
+  --sky: #cfe0f0;
+  --butter: #f3e6b3;
+  --gray: #ebe9e5; /* deaktivierte Elemente */
+
+  /* Akzentfarben (z. B. Markierung im Papier auf der Flip-Karte) */
+  --lavender-pop: var(--lavender);
+  --mint-pop: var(--mint);
+  --peach-pop: var(--peach);
+  --sky-pop: var(--sky);
+  --butter-pop: var(--butter);
+
+  /* Neutrale Töne */
+  --bg: #f7f6f3; /* Seitenhintergrund */
+  --paper: #ffffff; /* Flächen */
+  --field: #f7f6f3; /* Auswahlfelder in der Suchleiste */
+  --tile: #efede8; /* neutrale Kacheln */
+  --line: #e2dfd8; /* Haarlinien */
+  --ink: #18233d; /* Text, Navy aus dem Logo */
+  --text-2: #3f4559; /* Fließtext auf farbigen Flächen */
+  --muted: #5d6170;
+  --faint: #868a97;
+  --edge: var(--line); /* Rahmen */
+  --solid: var(--ink); /* dunkle Flächen: Flip-Karten, Abschluss */
+  --on-solid: #ffffff; /* Text auf dunklen Flächen */
+  --brand: #6155f5; /* Violett aus dem Logo */
+  --brand-deep: #4136c9; /* Violett für Text auf Pastellflächen (Kontrast) */
+  --accent: var(--brand);
+  --mark-on-solid: #a79fff; /* hervorgehobenes Wort auf dunklen Flächen */
+  --backdrop: rgba(24, 35, 61, 0.45); /* abgedunkelter Hintergrund hinter Popups */
+
+  /* Schrift und Linien direkt auf dem Seitenhintergrund (nicht auf Karten oder Flächen).
+     Nur diese ändern sich im Dark Mode, damit Text auf dem dunklen Hintergrund lesbar bleibt. */
+  --page-ink: var(--ink);
+  --page-muted: var(--muted);
+  --page-line: var(--line);
+
+  /* Punktraster im Hintergrund */
+  --grid-dot: rgba(24, 35, 61, 0.2); /* normale Punkte */
+  --grid-peak: 0.9; /* Deckkraft leuchtender Punkte */
+  /* Farben, in denen Punkte beim Hovern aufleuchten (durch Leerzeichen getrennt) */
+  --dot-tones: #8b7bff #34d399 #ff8a65 #4da3ff #f5b800;
+
+  /* Schriften */
+  --f-display: "Montserrat", system-ui, sans-serif; /* Überschriften, wie im Logo */
+  --f-body: "Karla", system-ui, sans-serif; /* Fließtext */
+  --f-label: "IBM Plex Mono", ui-monospace, monospace; /* Labels, Angaben, Zahlen */
+  --f-dot: "Doto", var(--f-label); /* Dot-Matrix, nur für große Ziffern */
+
+  --radius: 3px; /* Felder, Buttons, Chips */
+  --radius-lg: 4px; /* Kacheln, Karten */
+  --border: 1px solid var(--edge);
+  --float: 0 18px 40px -12px rgba(24, 35, 61, 0.22); /* nur für schwebende Elemente */
+  --wrap: 1120px;
+  --cell: 24px; /* Kästchengröße des Hintergrunds */
+}
+
+/* ---------- Farben: Dark Mode ----------
+   Gilt nur, wenn man über den Schalter im Footer Dark gewählt hat.
+   Standard ist immer der Light Mode, unabhängig von der Systemeinstellung.
+   Nur der Hintergrund wird dunkel und die Punkte weiß. Alle anderen Farben
+   (Karten, Flächen, Buttons, Akzente) bleiben exakt wie im Light Mode.
+   Einzig Schrift und Linien direkt auf dem Hintergrund werden hell. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0b0e17;
+  --grid-dot: rgba(255, 255, 255, 0.34);
+  --grid-peak: 1;
+
+  --page-ink: #f3f2f7;
+  --page-muted: #a9adbd;
+  --page-line: rgba(255, 255, 255, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+  /* Sprungziele (#faq usw.) landen unter dem festen Header, nicht dahinter */
+  scroll-padding-top: 72px;
+  scrollbar-color: var(--faint) var(--bg);
+  accent-color: var(--brand);
+  caret-color: var(--brand);
+}
+
+::selection {
+  background: var(--brand);
+  color: var(--on-solid);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--page-ink);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+}
+
+/* Seite nicht scrollen, solange ein Popup offen ist */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ---------- Typografie ---------- */
+.h-display {
+  font-family: var(--f-display);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* Hervorgehobenes Wort, einfach in der Markenfarbe */
+.mark {
+  font-style: normal;
+  color: var(--mark, var(--brand));
+}
+
+/* Kleine Angaben im Stil "label: wert" */
+.spec {
+  font-family: var(--f-label);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.spec b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Textlink mit Pfeil, statt eines Buttons */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--f-label);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+  text-decoration: none;
+}
+.link::after {
+  content: "›";
+  font-size: 1.25em;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:hover::after {
+  transform: translateX(2px);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+.btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-ink:hover {
+  background: var(--accent);
+  color: var(--on-solid);
+}
+.btn-paper {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn-paper:hover {
+  border-color: var(--ink);
+}
+.btn-sm {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+/* ---------- Sektionen ---------- */
+.section {
+  padding: 112px 0;
+}
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 36px;
+}
+.section-head h2 {
+  font-size: clamp(30px, 4.4vw, 48px);
+}
+.section-head p {
+  max-width: 40ch;
+  color: var(--page-muted);
+}
+
+/* Gefüllte Blöcke (ohne Rahmen): unten rechts fehlt eine Ecke.
+   Die anderen Ecken bleiben normal.
+   --cut-x: wie breit der Schnitt ist, --cut-y: wie hoch. */
+.cut {
+  --cut-x: 32px;
+  --cut-y: 32px;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--cut-y)),
+    calc(100% - var(--cut-x)) 100%,
+    0 100%
+  );
+}
+
+/* Fläche, die über dem Punktraster liegt */
+.sheet {
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 640px) {
+  .wrap {
+    padding: 0 16px;
+  }
+  .section {
+    padding: 72px 0;
+  }
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Bei "Bewegung reduzieren": nichts bewegt sich, Farben und Deckkraft
+   blenden aber weiter weich über, damit Zustandswechsel sichtbar bleiben. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+  /* Einblenden statt Hereinrutschen (Popups, Dropdown-Listen) */
+  dialog[open],
+  [role="listbox"] {
+    animation-name: fade-in !important;
+  }
+  /* Kein Anheben oder Verschieben beim Hovern */
+  .link:hover::after,
+  .card:hover,
+  a.type:hover,
+  .info:hover,
+  .theme:hover {
+    transform: none !important;
+  }
+}

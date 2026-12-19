@@ -1,0 +1,61 @@
+---
+import "../styles/global.css";
+import GridBackground from "../components/GridBackground.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import PreviewNotice from "../components/PreviewNotice.astro";
+import LinkHinweise from "../components/LinkHinweise.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = "EXAM · Alte Arbeiten zum Lernen",
+  description = "Alte Klassenarbeiten und Tests, sortiert nach Klasse, Fach und Lehrkraft. Kostenlos und ohne Anmeldung.",
+} = Astro.props;
+
+const fontsUrl =
+  "https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Karla:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&family=Doto:wght@700;900&display=swap";
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/EXAMicon.svg" />
+    <!-- Gespeichertes Theme vor dem ersten Zeichnen setzen, sonst blitzt es kurz -->
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem("exam-theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Schriften blockieren das erste Zeichnen nicht: erst vorladen, dann einsetzen -->
+    <link
+      rel="preload"
+      as="style"
+      href={fontsUrl}
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript><link rel="stylesheet" href={fontsUrl} /></noscript>
+  </head>
+  <body>
+    <GridBackground />
+    <Header />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+    <PreviewNotice />
+    <LinkHinweise />
+  </body>
+</html>

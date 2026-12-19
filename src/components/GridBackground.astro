@@ -1,0 +1,199 @@
+---
+// Punktraster als Seitenhintergrund (angelehnt an die Dot-Matrix von Nothing).
+// Punkte um den Mauszeiger leuchten farbig auf, werden größer und verblassen wieder.
+---
+
+<canvas id="grid-bg" aria-hidden="true"></canvas>
+
+<style>
+  #grid-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  const canvas = document.getElementById("grid-bg") as HTMLCanvasElement;
+  const ctx = canvas.getContext("2d")!;
+  const css = (name: string) =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const GAP = parseInt(css("--cell")) || 24; // Abstand der Punkte
+  const DOT = 1.2; // Radius eines normalen Punkts
+  const GROW = 2.6; // so viel größer wird ein leuchtender Punkt
+  const REACH = 2; // so viele Punkte um die Maus herum leuchten mit
+
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Farben kommen aus global.css und ändern sich mit dem Dark Mode
+  let TONES: string[] = [];
+  let DOT_COLOR = "";
+  let PEAK = 1;
+
+  type Glow = { color: string; start: number; life: number; peak: number };
+  const glows = new Map<string, Glow>(); // Schlüssel "spalte,zeile" in Seitenkoordinaten
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let frame = 0;
+  let lastKey = "";
+  let pattern: CanvasPattern | null = null;
+
+  function leseFarben() {
+    TONES = css("--dot-tones").split(/\s+/).filter(Boolean);
+    DOT_COLOR = css("--grid-dot");
+    PEAK = parseFloat(css("--grid-peak")) || 1;
+    pattern = baueMuster();
+    glows.clear();
+    requestDraw();
+  }
+
+  // Ein einzelner Punkt als Kachel, damit das ganze Raster in einem Rutsch gezeichnet wird
+  function baueMuster() {
+    const tile = document.createElement("canvas");
+    tile.width = GAP * dpr;
+    tile.height = GAP * dpr;
+    const t = tile.getContext("2d")!;
+    t.scale(dpr, dpr);
+    t.fillStyle = DOT_COLOR;
+    t.beginPath();
+    t.arc(GAP / 2, GAP / 2, DOT, 0, Math.PI * 2);
+    t.fill();
+    return ctx.createPattern(tile, "repeat");
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pattern = baueMuster();
+    requestDraw();
+  }
+
+  function leuchte(col: number, row: number, peak: number, life: number, color?: string) {
+    const key = `${col},${row}`;
+    const alt = glows.get(key);
+    const jetzt = performance.now();
+    // Ein Punkt, der gerade schon heller leuchtet, wird nicht abgeschwächt
+    if (alt && alt.peak * (1 - (jetzt - alt.start) / alt.life) > peak) return;
+    glows.set(key, {
+      color: color ?? alt?.color ?? TONES[Math.floor(Math.random() * TONES.length)],
+      start: jetzt,
+      life,
+      peak,
+    });
+    requestDraw();
+  }
+
+  function requestDraw() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  // Nur das ruhige Aufblinken braucht keine 60 Bilder pro Sekunde:
+  // ohne Mausbewegung wird mit etwa 20 Bildern pro Sekunde gezeichnet.
+  let letzteMaus = 0;
+  let ruhigTimer = 0;
+  function naechstesBild() {
+    if (performance.now() - letzteMaus < 1500) return requestDraw();
+    if (!ruhigTimer)
+      ruhigTimer = window.setTimeout(() => {
+        ruhigTimer = 0;
+        requestDraw();
+      }, 50);
+  }
+
+  function draw(now: number) {
+    frame = 0;
+    const scrollY = window.scrollY;
+    ctx.clearRect(0, 0, width, height);
+
+    // Grundraster, scrollt mit der Seite mit
+    if (pattern) {
+      pattern.setTransform(
+        new DOMMatrix().translateSelf(0, -(scrollY % GAP)).scaleSelf(1 / dpr),
+      );
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // Leuchtende Punkte
+    for (const [key, g] of glows) {
+      const age = now - g.start;
+      if (age >= g.life) {
+        glows.delete(key);
+        continue;
+      }
+      const [col, row] = key.split(",").map(Number);
+      const x = col * GAP + GAP / 2;
+      const y = row * GAP + GAP / 2 - scrollY;
+      if (y < -GAP || y > height + GAP) continue;
+
+      const fadeIn = Math.min(1, age / 90);
+      const k = g.peak * fadeIn * (1 - age / g.life) ** 1.6;
+      ctx.globalAlpha = Math.min(1, k * PEAK + 0.15);
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.arc(x, y, DOT + GROW * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (glows.size) naechstesBild();
+  }
+
+  window.addEventListener("resize", resize);
+  window.addEventListener("scroll", requestDraw, { passive: true });
+
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      // Bei "Bewegung reduzieren" folgt kein Leuchten der Maus
+      if (e.pointerType !== "mouse" || reduceMotion) return;
+      letzteMaus = performance.now();
+      const col = Math.floor(e.clientX / GAP);
+      const row = Math.floor((e.clientY + window.scrollY) / GAP);
+      const key = `${col},${row}`;
+      if (key === lastKey) return;
+      lastKey = key;
+
+      const color = TONES[Math.floor(Math.random() * TONES.length)];
+      const life = 1400;
+      // Der Punkt unter der Maus leuchtet voll, die Nachbarn schwächer
+      for (let dx = -REACH; dx <= REACH; dx++) {
+        for (let dy = -REACH; dy <= REACH; dy++) {
+          const dist = Math.hypot(dx, dy);
+          if (dist > REACH + 0.5) continue;
+          leuchte(col + dx, row + dy, 1 - dist / (REACH + 1), life, color);
+        }
+      }
+    },
+    { passive: true },
+  );
+
+  // Ab und zu blinkt irgendwo ein einzelner Punkt auf
+  if (!reduceMotion) {
+    setInterval(() => {
+      if (document.hidden) return;
+      const col = Math.floor(Math.random() * (width / GAP));
+      const row = Math.floor((Math.random() * height + window.scrollY) / GAP);
+      leuchte(col, row, 0.7, 2200);
+    }, 600);
+  }
+
+  // Neu einlesen, wenn das Theme über den Schalter geändert wird
+  new MutationObserver(leseFarben).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+
+  resize();
+  leseFarben();
+</script>

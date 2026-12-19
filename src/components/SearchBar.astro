@@ -1,0 +1,121 @@
+---
+import Dropdown from "./Dropdown.astro";
+import { FACH_GRUPPEN, FAECHER, KLASSEN, TYPEN, istDeaktiviert, klasseLang } from "../data/filter";
+
+type FilterName = "klasse" | "fach" | "lehrer" | "typ";
+
+interface Props {
+  lehrer: string[];
+  /** Filter, die zwar im Formular bleiben, aber nicht angezeigt werden */
+  verstecken?: FilterName[];
+}
+
+const { lehrer, verstecken = [] } = Astro.props;
+
+const felder: {
+  name: FilterName;
+  label: string;
+  alle: string;
+  optionen?: [string, string, boolean?][];
+  gruppen?: { titel: string; optionen: [string, string][] }[];
+  ton: string;
+  spalten?: number;
+}[] = [
+  {
+    name: "klasse",
+    label: "Klasse",
+    alle: "Alle Klassen",
+    optionen: KLASSEN.map((k) => [String(k), klasseLang(k)]),
+    ton: "var(--lavender)",
+    spalten: 3,
+  },
+  {
+    name: "fach",
+    label: "Fach",
+    alle: "Alle Fächer",
+    gruppen: FACH_GRUPPEN.map((g) => ({
+      titel: g.titel,
+      optionen: g.faecher.map((id) => [id, FAECHER[id]] as [string, string]),
+    })),
+    ton: "var(--mint)",
+  },
+  {
+    name: "lehrer",
+    label: "Lehrkraft",
+    alle: "Alle Lehrkräfte",
+    optionen: lehrer.map((l) => [l, l]),
+    ton: "var(--sky)",
+  },
+  {
+    name: "typ",
+    label: "Arbeitstyp",
+    alle: "Alle Typen",
+    optionen: Object.entries(TYPEN).map(([id, text]) => [id, text, istDeaktiviert(id)]),
+    ton: "var(--peach)",
+  },
+];
+
+const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
+---
+
+<form
+  class="search sheet"
+  action="/arbeiten"
+  method="get"
+  role="search"
+  style={`--felder: ${sichtbar}`}
+>
+  {
+    felder.map((f) => (
+      <Dropdown
+        name={f.name}
+        label={f.label}
+        alle={f.alle}
+        optionen={f.optionen}
+        gruppen={f.gruppen}
+        ton={f.ton}
+        spalten={f.spalten}
+        hidden={verstecken.includes(f.name)}
+      />
+    ))
+  }
+  <button class="btn btn-ink submit" type="submit">
+    Los geht's
+  </button>
+</form>
+
+<style>
+  /* Filter in einer Reihe, Button darunter über die volle Breite */
+  .search {
+    display: grid;
+    grid-template-columns: repeat(var(--felder), minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .submit {
+    grid-column: 1 / -1;
+    min-height: 50px;
+    font-size: 16px;
+  }
+
+  @media (max-width: 520px) {
+    .search {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  // Leere Filter nicht mitschicken, damit die URL sauber bleibt
+  for (const form of document.querySelectorAll<HTMLFormElement>("form.search")) {
+    const inputs = form.querySelectorAll<HTMLInputElement>("input[type=hidden]");
+    form.addEventListener("submit", () => {
+      inputs.forEach((i) => (i.disabled = !i.value));
+    });
+    // Beim Zurück-Navigieren wieder aktivieren
+    window.addEventListener("pageshow", () => {
+      inputs.forEach((i) => (i.disabled = false));
+    });
+  }
+</script>

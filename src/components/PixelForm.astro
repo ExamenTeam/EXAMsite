@@ -1,0 +1,36 @@
+---
+// Eine Form aus Vierecken (Stern, Dreieck, Raute), die sich wie die
+// Überschrift verhält: einfliegen, zum Cursor fliegen, zurückkommen.
+// Gezeichnet wird sie von Particles.astro, hier wird nur Platz reserviert.
+import { FORMEN, FORM_FARBEN, type Form, type FormFarbe } from "../data/formen";
+
+interface Props {
+  form: Form;
+  farbe?: FormFarbe;
+  /** Größe eines Vierecks in Pixeln */
+  pixel?: number;
+  class?: string;
+  style?: string;
+}
+
+const { form, farbe = "lavender", pixel = 10, class: klasse, style = "" } = Astro.props;
+const raster = FORMEN[form];
+const breite = raster[0].length * pixel;
+const hoehe = raster.length * pixel;
+---
+
+<span
+  class:list={["pixel-form", klasse]}
+  data-particles
+  data-form={form}
+  data-farbe={FORM_FARBEN[farbe]}
+  aria-hidden="true"
+  style={`width: ${breite}px; height: ${hoehe}px; ${style}`}
+></span>
+
+<style>
+  .pixel-form {
+    display: block;
+    pointer-events: none;
+  }
+</style>

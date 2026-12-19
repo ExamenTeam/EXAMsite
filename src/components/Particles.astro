@@ -1,0 +1,475 @@
+---
+// Macht aus jedem Element mit [data-particles] einzelne Vierecke:
+// - Dot-Matrix-Text (z. B. die Überschrift): jeder Punkt der Schrift wird ein Viereck.
+// - Formen mit [data-form] (siehe PixelForm.astro): Vierecke nach Pixel-Vorlage.
+//
+// Verhalten:
+// - Beim Laden fliegen die Vierecke von verstreuten Positionen an ihren Platz.
+// - Scrollt ein Viereck aus dem Bild, fliegt es zum Cursor und verschwindet dort.
+// - Kommt sein Platz wieder ins Bild, fliegt es vom Cursor zurück.
+//
+// Text bleibt im HTML (für Suchmaschinen und Screenreader), wird aber
+// unsichtbar, sobald die Vierecke bereit sind.
+---
+
+<canvas id="particles" aria-hidden="true"></canvas>
+
+<style>
+  #particles {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+  }
+  :global([data-particles].particles-ready),
+  :global([data-particles].particles-ready *) {
+    color: transparent !important;
+  }
+</style>
+
+<script>
+  import { FORMEN, type Form } from "../data/formen";
+
+  const canvas = document.getElementById("particles") as HTMLCanvasElement;
+  const ctx = canvas.getContext("2d")!;
+  const css = (name: string) =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const elemente = [...document.querySelectorAll<HTMLElement>("[data-particles]")];
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Zustände eines Vierecks
+  const DA = 0; // an seinem Platz
+  const REIN = 1; // fliegt an seinen Platz
+  const RAUS = 2; // fliegt zum Cursor
+  const WEG = 3; // verschwunden
+
+  type Teil = {
+    hx: number; // Platz in Seitenkoordinaten (Mitte)
+    hy: number;
+    w: number;
+    h: number;
+    farbe: string; // feste Farbe, "mark" oder "text"
+    state: number;
+    sx: number; // Startpunkt des aktuellen Flugs (Bildschirm)
+    sy: number;
+    sk: number; // Startgröße des aktuellen Flugs (0 bis 1)
+    start: number;
+    dur: number;
+  };
+
+  let teile: Teil[] = [];
+  let width = 0;
+  let height = 0;
+  let frame = 0;
+  let cursorX = window.innerWidth / 2;
+  let cursorY = window.innerHeight / 2;
+
+  // Anteil einer Rasterzelle, den ein Viereck ausfüllt (Rest ist die Fuge)
+  const DICHTE = 0.8;
+
+  const easeOut = (t: number) => 1 - (1 - t) ** 3;
+  const easeInOut = (t: number) =>
+    t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+
+  /** Oberkante des sichtbaren Bereichs (unter dem festen Header) */
+  const oberkante = () =>
+    document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+
+  // Werte, die sich nur bei Größen- oder Themewechsel ändern, nicht in jedem Bild lesen
+  let top = 0;
+  let farben: Record<string, string> = {};
+  const leseWerte = () => {
+    top = oberkante();
+    farben = { text: css("--page-ink"), mark: css("--brand") };
+  };
+
+  const neuesTeil = (hx: number, hy: number, w: number, h: number, farbe: string): Teil => ({
+    hx, hy, w, h, farbe, state: DA, sx: 0, sy: 0, sk: 1, start: 0, dur: 0,
+  });
+
+  /* ---------- Vierecke aus einer Pixel-Vorlage ---------- */
+
+  function ausForm(el: HTMLElement): Teil[] {
+    const raster = FORMEN[el.dataset.form as Form];
+    const rect = el.getBoundingClientRect();
+    if (!raster || !rect.width) return [];
+    const zelle = rect.width / raster[0].length;
+    const groesse = zelle * DICHTE; // schmale Lücke zwischen den Vierecken
+    const farbe = el.dataset.farbe || "text";
+    const teile: Teil[] = [];
+    raster.forEach((zeile, y) => {
+      [...zeile].forEach((c, x) => {
+        if (c !== "#") return;
+        teile.push(
+          neuesTeil(
+            rect.left + window.scrollX + (x + 0.5) * zelle,
+            rect.top + window.scrollY + (y + 0.5) * zelle,
+            groesse,
+            groesse,
+            farbe,
+          ),
+        );
+      });
+    });
+    return teile;
+  }
+
+  /* ---------- Vierecke aus Dot-Matrix-Text ---------- */
+
+  function ausText(el: HTMLElement): Teil[] {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    // Nur Dot-Matrix-Schrift wird zerlegt (auf dem Handy ist die Überschrift normal)
+    if (!/doto/i.test(style.fontFamily)) return [];
+    // Ohne geladene Dot-Matrix-Schrift bleibt die Überschrift normaler Text
+    if (![...document.fonts].some((f) => /doto/i.test(f.family) && f.status === "loaded"))
+      return [];
+    const W = Math.ceil(rect.width);
+    const H = Math.ceil(rect.height);
+    if (!W || !H) return [];
+
+    // Text unsichtbar nachzeichnen: normale Wörter schwarz, hervorgehobene rot
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const o = off.getContext("2d", { willReadFrequently: true })!;
+    o.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    (o as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing =
+      style.letterSpacing;
+    o.textBaseline = "alphabetic";
+
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const text = node as Text;
+      const mark = !!text.parentElement?.closest(".mark");
+      o.fillStyle = mark ? "#ff0000" : "#000000";
+      for (const m of text.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, m.index!);
+        range.setEnd(text, m.index! + m[0].length);
+        const r = range.getBoundingClientRect();
+        const ascent = o.measureText(m[0]).fontBoundingBoxAscent;
+        o.fillText(m[0], r.left - rect.left, r.top - rect.top + ascent);
+      }
+    }
+
+    // Zusammenhängende Pixelflächen finden: jede ist ein Punkt der Dot-Matrix
+    const px = o.getImageData(0, 0, W, H).data;
+    const voll = (i: number) => px[i * 4 + 3] > 120;
+    const gesehen = new Uint8Array(W * H);
+    const flecken: { x0: number; y0: number; x1: number; y1: number; rot: boolean }[] = [];
+    const stapel: number[] = [];
+
+    for (let i = 0; i < W * H; i++) {
+      if (gesehen[i] || !voll(i)) continue;
+      let x0 = W, y0 = H, x1 = 0, y1 = 0, rot = 0, n = 0;
+      stapel.push(i);
+      gesehen[i] = 1;
+      while (stapel.length) {
+        const j = stapel.pop()!;
+        const x = j % W;
+        const y = (j / W) | 0;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        if (px[j * 4] > 128) rot++;
+        n++;
+        for (const k of [j - 1, j + 1, j - W, j + W]) {
+          if (k < 0 || k >= W * H || gesehen[k]) continue;
+          if ((k === j - 1 && x === 0) || (k === j + 1 && x === W - 1)) continue;
+          if (!voll(k)) continue;
+          gesehen[k] = 1;
+          stapel.push(k);
+        }
+      }
+      flecken.push({ x0, y0, x1, y1, rot: rot > n / 2 });
+    }
+    if (!flecken.length) return [];
+
+    // Typische Punktgröße, um zusammengewachsene Punkte wieder aufzuteilen
+    const groessen = flecken
+      .map((f) => Math.min(f.x1 - f.x0, f.y1 - f.y0) + 1)
+      .sort((a, b) => a - b);
+    const s = groessen[Math.floor(groessen.length / 2)];
+
+    const baseX = rect.left + window.scrollX;
+    const baseY = rect.top + window.scrollY;
+    const ergebnis: Teil[] = [];
+
+    for (const f of flecken) {
+      const w = f.x1 - f.x0 + 1;
+      const h = f.y1 - f.y0 + 1;
+      const farbe = f.rot ? "mark" : "text";
+      if (w <= s * 1.7 && h <= s * 1.7) {
+        ergebnis.push(neuesTeil(baseX + f.x0 + w / 2, baseY + f.y0 + h / 2, w, h, farbe));
+        continue;
+      }
+      // Großer Fleck: in Zellen von Punktgröße zerlegen
+      for (let y = f.y0; y <= f.y1; y += s) {
+        for (let x = f.x0; x <= f.x1; x += s) {
+          let treffer = 0;
+          for (let yy = y; yy < Math.min(y + s, H); yy++)
+            for (let xx = x; xx < Math.min(x + s, W); xx++) if (voll(yy * W + xx)) treffer++;
+          if (treffer > s * s * 0.4)
+            ergebnis.push(neuesTeil(baseX + x + s / 2, baseY + y + s / 2, s * 0.9, s * 0.9, farbe));
+        }
+      }
+    }
+
+    // Vierecke, die fast auf einem anderen liegen, verwerfen (sonst wirken sie doppelt)
+    const naehe = s * 0.6;
+    const belegt = new Map<string, Teil[]>();
+    const sauber: Teil[] = [];
+    for (const t of ergebnis) {
+      const gx = Math.floor(t.hx / s);
+      const gy = Math.floor(t.hy / s);
+      let doppelt = false;
+      for (let dx = -1; dx <= 1 && !doppelt; dx++)
+        for (let dy = -1; dy <= 1 && !doppelt; dy++)
+          for (const a of belegt.get(`${gx + dx},${gy + dy}`) ?? [])
+            if (Math.abs(a.hx - t.hx) < naehe && Math.abs(a.hy - t.hy) < naehe) doppelt = true;
+      if (doppelt) continue;
+      const key = `${gx},${gy}`;
+      belegt.set(key, [...(belegt.get(key) ?? []), t]);
+      sauber.push(t);
+    }
+
+    // Die Punkte der Schrift sind rund und klein, die Lücken dazwischen groß.
+    // Darum den Rasterabstand messen (Abstand zum nächsten Nachbarn) und jedes
+    // Viereck fast so groß zeichnen, damit nur eine schmale Fuge bleibt.
+    const zelle = s * 3;
+    const raster = new Map<string, Teil[]>();
+    for (const t of sauber) {
+      const key = `${Math.floor(t.hx / zelle)},${Math.floor(t.hy / zelle)}`;
+      raster.set(key, [...(raster.get(key) ?? []), t]);
+    }
+    const abstaende: number[] = [];
+    for (const t of sauber) {
+      const gx = Math.floor(t.hx / zelle);
+      const gy = Math.floor(t.hy / zelle);
+      let min = Infinity;
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (const a of raster.get(`${gx + dx},${gy + dy}`) ?? []) {
+            if (a === t) continue;
+            min = Math.min(min, Math.max(Math.abs(a.hx - t.hx), Math.abs(a.hy - t.hy)));
+          }
+      if (min < Infinity) abstaende.push(min);
+    }
+    if (abstaende.length) {
+      abstaende.sort((a, b) => a - b);
+      const rasterAbstand = abstaende[Math.floor(abstaende.length / 2)];
+      const groesse = rasterAbstand * DICHTE;
+      for (const t of sauber) t.w = t.h = groesse;
+    }
+    return sauber;
+  }
+
+  const zerlege = (el: HTMLElement) => (el.dataset.form ? ausForm(el) : ausText(el));
+
+  /* ---------- Zeichnen ---------- */
+
+  function requestDraw() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function draw(now: number) {
+    frame = 0;
+    ctx.clearRect(0, 0, width, height);
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    let laeuft = false;
+
+    for (const p of teile) {
+      const hx = p.hx - scrollX;
+      const hy = p.hy - scrollY;
+      const sichtbar = hy > top && hy < height;
+
+      // Aktuelle Position und Größe
+      let x = hx, y = hy, k = 1;
+      if (p.state === REIN || p.state === RAUS) {
+        const t = (now - p.start) / p.dur;
+        if (t < 0) {
+          x = p.sx; y = p.sy; k = p.state === REIN ? 0 : p.sk;
+          laeuft = true;
+        } else if (t >= 1) {
+          p.state = p.state === REIN ? DA : WEG;
+          k = p.state === DA ? 1 : 0;
+        } else {
+          laeuft = true;
+          if (p.state === REIN) {
+            const e = easeOut(t);
+            x = p.sx + (hx - p.sx) * e;
+            y = p.sy + (hy - p.sy) * e;
+            k = p.sk + (1 - p.sk) * e;
+          } else {
+            const e = easeInOut(t);
+            x = p.sx + (cursorX - p.sx) * e;
+            y = p.sy + (cursorY - p.sy) * e;
+            k = p.sk * (1 - e);
+          }
+        }
+      } else if (p.state === WEG) {
+        k = 0;
+      }
+
+      // Zustandswechsel durch Scrollen
+      if ((p.state === DA || p.state === REIN) && !sichtbar) {
+        p.state = RAUS;
+        p.sx = x;
+        p.sy = Math.min(height, Math.max(top, y));
+        p.sk = Math.max(k, 0.3);
+        p.start = now + Math.random() * 120;
+        p.dur = 600 + Math.random() * 250;
+        laeuft = true;
+      } else if ((p.state === WEG || p.state === RAUS) && sichtbar) {
+        const vomCursor = p.state === WEG;
+        p.state = REIN;
+        p.sx = vomCursor ? cursorX : x;
+        p.sy = vomCursor ? cursorY : y;
+        p.sk = vomCursor ? 0 : k;
+        p.start = now + (vomCursor ? Math.random() * 200 : 0);
+        p.dur = 700 + Math.random() * 300;
+        laeuft = true;
+      }
+
+      if (k <= 0.02) continue;
+      ctx.fillStyle = farben[p.farbe] ?? p.farbe;
+      ctx.fillRect(x - (p.w * k) / 2, y - (p.h * k) / 2, p.w * k, p.h * k);
+    }
+
+    if (laeuft) requestDraw();
+  }
+
+  /* ---------- Start ---------- */
+
+  function groesse() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    leseWerte();
+  }
+
+  // Alle Elemente zerlegen. Sichtbare stehen an ihrem Platz, andere sind "weg".
+  function baueAlle() {
+    const top = oberkante();
+    const neu: Teil[] = [];
+    for (const el of elemente) {
+      const t = zerlege(el);
+      // Text nur ausblenden, wenn er wirklich als Vierecke gezeichnet wird
+      if (!el.dataset.form) el.classList.toggle("particles-ready", t.length > 0);
+      neu.push(...t);
+    }
+    for (const p of neu) {
+      const hy = p.hy - window.scrollY;
+      p.state = hy > top && hy < height ? DA : WEG;
+    }
+    return neu;
+  }
+
+  /** Wartet, bis die Schriften-CSS die Dot-Matrix-Schrift angemeldet hat (höchstens 4 s). */
+  async function warteAufDoto() {
+    const da = () => [...document.fonts].some((f) => /doto/i.test(f.family));
+    for (let i = 0; i < 80 && !da(); i++) await new Promise((r) => setTimeout(r, 50));
+  }
+
+  async function starte() {
+    // Erst wenn die Dot-Matrix-Schrift geladen ist, stimmen die Punkte
+    await warteAufDoto();
+    for (const el of elemente) {
+      if (el.dataset.form) continue;
+      const s = getComputedStyle(el);
+      try {
+        await document.fonts.load(`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`);
+      } catch {}
+    }
+    try {
+      await document.fonts.ready;
+    } catch {}
+
+    groesse();
+    teile = baueAlle();
+
+    // Einfliegen beim Laden, von verstreuten Positionen
+    const now = performance.now();
+    for (const p of teile) {
+      if (p.state !== DA) continue;
+      p.state = REIN;
+      p.sx = Math.random() * width;
+      p.sy = Math.random() * height;
+      p.sk = 0;
+      p.start = now + Math.random() * 600;
+      p.dur = 900 + Math.random() * 600;
+    }
+    requestDraw();
+
+    window.addEventListener("scroll", requestDraw, { passive: true });
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        cursorX = e.clientX;
+        cursorY = e.clientY;
+      },
+      { passive: true },
+    );
+
+    // Bei Größenänderung neu zerlegen, ohne Animation
+    let timer = 0;
+    window.addEventListener("resize", () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        // Falls die Überschrift jetzt in Dot-Matrix steht, Schrift erst laden
+        for (const el of elemente) {
+          if (el.dataset.form) continue;
+          const s = getComputedStyle(el);
+          try {
+            await document.fonts.load(`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`);
+          } catch {}
+        }
+        groesse();
+        teile = baueAlle();
+        requestDraw();
+      }, 150);
+    });
+
+    // Farben ändern sich mit dem Dark Mode
+    new MutationObserver(() => {
+      leseWerte();
+      requestDraw();
+    }).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  }
+
+  // Bei "Bewegung reduzieren" bleibt der Text normal. Formen werden ruhig gezeichnet.
+  if (reduceMotion) {
+    for (let i = elemente.length - 1; i >= 0; i--) {
+      if (!elemente[i].dataset.form) elemente.splice(i, 1);
+    }
+    groesse();
+    teile = baueAlle();
+    const zeichneRuhig = () => {
+      ctx.clearRect(0, 0, width, height);
+      for (const p of teile) {
+        ctx.fillStyle = p.farbe;
+        ctx.fillRect(p.hx - window.scrollX - p.w / 2, p.hy - window.scrollY - p.h / 2, p.w, p.h);
+      }
+    };
+    zeichneRuhig();
+    window.addEventListener("scroll", zeichneRuhig, { passive: true });
+    window.addEventListener("resize", () => {
+      groesse();
+      teile = baueAlle();
+      zeichneRuhig();
+    });
+  } else if (elemente.length) {
+    starte();
+  }
+</script>

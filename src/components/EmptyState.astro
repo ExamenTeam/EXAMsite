@@ -1,0 +1,46 @@
+---
+interface Props {
+  titel: string;
+  text: string;
+}
+
+const { titel, text } = Astro.props;
+---
+
+<div class="empty">
+  <span class="spec">status: <b>noch leer</b></span>
+  <h3>{titel}</h3>
+  <p>{text}</p>
+  <slot />
+</div>
+
+<style>
+  .empty {
+    padding: 48px 40px;
+    background: var(--tile);
+    color: var(--ink);
+    border-radius: var(--radius-lg);
+  }
+  h3 {
+    margin-top: 14px;
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  p {
+    margin-top: 6px;
+    max-width: 48ch;
+    color: var(--muted);
+  }
+  .empty :global(.btn),
+  .empty :global(.link) {
+    margin-top: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .empty {
+      padding: 32px 22px;
+    }
+  }
+</style>
