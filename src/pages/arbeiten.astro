@@ -3,19 +3,18 @@ import Base from "../layouts/Base.astro";
 import SearchBar from "../components/SearchBar.astro";
 import ArbeitCard from "../components/ArbeitCard.astro";
 import EmptyState from "../components/EmptyState.astro";
-import { alleArbeiten, lehrerAus } from "../lib/arbeiten";
+import { alleArbeiten } from "../lib/arbeiten";
 
 const arbeiten = await alleArbeiten();
-const lehrer = lehrerAus(arbeiten);
 ---
 
-<Base title="Alle Arbeiten · EXAM">
+<Base title="Alle Arbeiten · EXAMEN">
   <section class="head">
     <div class="wrap">
-      <span class="spec">archiv</span>
       <h1 class="h-display">Alle Arbeiten</h1>
+      <p class="lead">Filtern oder nach einem Stichwort suchen. Die Liste passt sich sofort an.</p>
       <div class="search-wrap">
-        <SearchBar lehrer={lehrer} />
+        <SearchBar stichwort />
       </div>
     </div>
   </section>
@@ -25,16 +24,51 @@ const lehrer = lehrerAus(arbeiten);
       {
         arbeiten.length > 0 ? (
           <>
-            <p class="count" id="count">
-              {arbeiten.length} {arbeiten.length === 1 ? "Arbeit" : "Arbeiten"}
-            </p>
-            <div class="grid-cards" id="list">
+            <div class="results-head">
+              <div class="results-info">
+                <p class="count" id="count" aria-live="polite">
+                  {arbeiten.length} {arbeiten.length === 1 ? "Arbeit" : "Arbeiten"}
+                </p>
+                <a class="link" id="reset" href="/arbeiten" hidden>
+                  filter zurücksetzen
+                </a>
+              </div>
+              <div class="ansicht" role="group" aria-label="Ansicht">
+                <button type="button" data-ansicht-wahl="karten" aria-pressed="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="4" width="6.5" height="6.5" rx="1"></rect>
+                    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1"></rect>
+                    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1"></rect>
+                    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"></rect>
+                  </svg>
+                  Karten
+                </button>
+                <button type="button" data-ansicht-wahl="liste" aria-pressed="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 6h14M5 12h14M5 18h14"></path>
+                  </svg>
+                  Liste
+                </button>
+              </div>
+            </div>
+            <div class="grid-cards" id="list" data-ansicht="karten">
               {arbeiten.map((a) => <ArbeitCard arbeit={a} />)}
             </div>
+            <!-- Ansicht vor dem ersten Zeichnen setzen, damit nichts umspringt:
+                 gespeicherte Wahl, sonst Liste auf dem Handy und Karten am PC -->
+            <script is:inline>
+              (function () {
+                var a = null;
+                try { a = localStorage.getItem("exam-ansicht"); } catch (e) {}
+                if (a !== "karten" && a !== "liste")
+                  a = matchMedia("(max-width: 640px)").matches ? "liste" : "karten";
+                document.getElementById("list").dataset.ansicht = a;
+              })();
+            </script>
             <div id="no-match" hidden>
               <EmptyState
                 titel="Keine passende Arbeit gefunden"
-                text="Versuch es mit weniger Filtern. Vielleicht gibt es die Arbeit in einer anderen Klasse oder bei einer anderen Lehrkraft."
+                text="Versuch es mit weniger Filtern oder einem anderen Stichwort. Vielleicht gibt es die Arbeit in einer anderen Klasse oder bei einer anderen Lehrkraft."
               >
                 <a class="btn btn-paper" href="/arbeiten">Filter zurücksetzen</a>
               </EmptyState>
@@ -53,25 +87,84 @@ const lehrer = lehrerAus(arbeiten);
 
 <style>
   .head {
-    padding: 72px 0 40px;
+    padding: 88px 0 48px;
+    text-align: center;
   }
   h1 {
-    margin-top: 12px;
     font-size: clamp(40px, 6vw, 72px);
   }
+  .lead {
+    margin: 16px auto 0;
+    max-width: 46ch;
+    font-size: clamp(17px, 1.8vw, 20px);
+    color: var(--page-muted);
+  }
   .search-wrap {
-    margin-top: 32px;
+    margin: 36px auto 0;
+    max-width: 880px;
+    text-align: left;
   }
   .results {
     padding-bottom: 112px;
   }
-  .count {
+  .results-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
     margin-bottom: 20px;
+  }
+  .results-info {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+
+  /* Umschalter Karten / Liste */
+  .ansicht {
+    display: flex;
+    flex-shrink: 0;
+    padding: 3px;
+    gap: 2px;
+    background: var(--paper);
+    border: var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .ansicht button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--f-label);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: lowercase;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  .ansicht button:hover {
+    color: var(--ink);
+    background: var(--field);
+  }
+  .ansicht button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .count {
     font-family: var(--f-label);
     font-size: 15px;
     font-weight: 700;
     text-transform: lowercase;
-    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
     color: var(--page-muted);
   }
   .grid-cards {
@@ -79,26 +172,108 @@ const lehrer = lehrerAus(arbeiten);
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 20px;
   }
+
+  @media (max-width: 640px) {
+    .head {
+      padding: 56px 0 32px;
+    }
+  }
 </style>
 
 <script>
-  // Die Seite ist statisch, gefiltert wird im Browser anhand der URL-Parameter.
-  const FILTER = ["klasse", "fach", "lehrer", "typ"] as const;
-  const params = new URLSearchParams(location.search);
+  // Die Seite ist statisch, gefiltert wird im Browser:
+  // beim Laden anhand der URL, danach sofort bei jeder Änderung im Filterblock.
+  import { passt } from "../lib/suche";
 
+  const FILTER = ["klasse", "fach", "typ"] as const;
+  const form = document.querySelector<HTMLFormElement>("form.search")!;
   const cards = document.querySelectorAll<HTMLElement>("#list > *");
-  if (cards.length) {
+  const count = document.getElementById("count");
+  const reset = document.getElementById("reset");
+  const noMatch = document.getElementById("no-match");
+
+  /** Aktuelle Werte aus dem Formular (leere weggelassen) */
+  function werte() {
+    const w = new URLSearchParams();
+    for (const [name, wert] of new FormData(form)) {
+      if (typeof wert === "string" && wert.trim()) w.set(name, wert.trim());
+    }
+    return w;
+  }
+
+  function filtere(w: URLSearchParams) {
+    if (!cards.length) return;
+    const q = w.get("q") ?? "";
     let sichtbar = 0;
     for (const card of cards) {
-      const passt = FILTER.every((name) => {
-        const wert = params.get(name);
-        return !wert || card.dataset[name] === wert;
-      });
-      card.hidden = !passt;
-      if (passt) sichtbar++;
+      const ok =
+        FILTER.every((name) => {
+          const wert = w.get(name);
+          return !wert || card.dataset[name] === wert;
+        }) && passt(card.dataset.suche ?? "", q);
+      card.hidden = !ok;
+      if (ok) sichtbar++;
     }
-    document.getElementById("count")!.textContent =
-      `${sichtbar} ${sichtbar === 1 ? "Arbeit" : "Arbeiten"}`;
-    document.getElementById("no-match")!.hidden = sichtbar > 0;
+    count!.textContent = `${sichtbar} ${sichtbar === 1 ? "Arbeit" : "Arbeiten"}`;
+    noMatch!.hidden = sichtbar > 0;
+    reset!.hidden = [...w.keys()].length === 0;
   }
+
+  function aktualisiere() {
+    const w = werte();
+    filtere(w);
+    // URL mitführen, damit man die Suche teilen oder neu laden kann
+    const query = w.toString();
+    history.replaceState(null, "", query ? `?${query}` : location.pathname);
+  }
+
+  // Auf dieser Seite filtert die Liste sofort, ohne die Seite neu zu laden
+  form.addEventListener("change", aktualisiere);
+  form.addEventListener("input", aktualisiere);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    aktualisiere();
+    document.getElementById("list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  filtere(new URLSearchParams(location.search));
+
+  /* ---------- Ansicht: Karten oder Liste ---------- */
+  const list = document.getElementById("list");
+  const wahlKnoepfe = document.querySelectorAll<HTMLButtonElement>("[data-ansicht-wahl]");
+  const KEY = "exam-ansicht";
+  const handy = matchMedia("(max-width: 640px)");
+
+  function zeige(ansicht: string) {
+    if (!list) return;
+    list.dataset.ansicht = ansicht;
+    wahlKnoepfe.forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.ansichtWahl === ansicht)),
+    );
+  }
+
+  const gespeichert = () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  };
+
+  wahlKnoepfe.forEach((b) =>
+    b.addEventListener("click", () => {
+      const ansicht = b.dataset.ansichtWahl!;
+      zeige(ansicht);
+      try {
+        localStorage.setItem(KEY, ansicht);
+      } catch {}
+    }),
+  );
+
+  // Ohne eigene Wahl folgt die Ansicht der Bildschirmbreite (z. B. beim Drehen des Tablets)
+  handy.addEventListener("change", () => {
+    if (!gespeichert()) zeige(handy.matches ? "liste" : "karten");
+  });
+
+  zeige(list?.dataset.ansicht ?? "karten");
 </script>

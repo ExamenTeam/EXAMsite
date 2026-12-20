@@ -1,19 +1,9 @@
 ---
-// Solange die Seite eine Vorschau ist, führen viele Links noch ins Leere.
-// Statt zu navigieren, erscheint ein Hinweis:
-//  - Links nach /arbeiten und die Suchleiste -> "hinweis-vorschau"
-//  - Links in Bereichen mit [data-hinweis-links] (Footer) -> "hinweis-links"
+// Solange die Seite eine Vorschau ist, führen manche Links noch ins Leere (href="#").
+// Statt zu springen, erscheint bei ihnen ein Hinweis.
 // Zum Entfernen einfach <LinkHinweise /> aus layouts/Base.astro löschen.
 import NoticeDialog from "./NoticeDialog.astro";
 ---
-
-<NoticeDialog id="hinweis-vorschau" titel="Bald geht's los!">
-  <p>
-    Das hier ist nur eine Vorschau. Wenn das Projekt fertig ist, kannst du
-    endlich loslegen. Bis dahin heißt es: Buch auf und mehr Zeit ins
-    Aufgabensuchen als ins Lernen investieren!
-  </p>
-</NoticeDialog>
 
 <NoticeDialog id="hinweis-links" titel="Hier geht's bald weiter">
   <p>
@@ -24,31 +14,10 @@ import NoticeDialog from "./NoticeDialog.astro";
 </NoticeDialog>
 
 <script>
-  function zeige(id: string) {
-    (document.getElementById(id) as HTMLDialogElement).showModal();
-  }
-
   document.addEventListener("click", (e) => {
     const link = (e.target as Element).closest("a");
-    if (!link || link.closest("dialog")) return;
-
-    if (link.closest("[data-hinweis-links]")) {
-      e.preventDefault();
-      zeige("hinweis-links");
-      return;
-    }
-
-    const url = new URL(link.href, location.href);
-    if (url.origin === location.origin && url.pathname.startsWith("/arbeiten")) {
-      e.preventDefault();
-      zeige("hinweis-vorschau");
-    }
+    if (!link || link.closest("dialog") || link.getAttribute("href") !== "#") return;
+    e.preventDefault();
+    (document.getElementById("hinweis-links") as HTMLDialogElement).showModal();
   });
-
-  for (const form of document.querySelectorAll("form.search")) {
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      zeige("hinweis-vorschau");
-    });
-  }
 </script>

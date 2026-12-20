@@ -1,0 +1,14 @@
+// Cloudflare-Konfiguration: Die Seite ist komplett statisch.
+// Astro baut nach dist/, Cloudflare liefert diesen Ordner nur aus.
+// Weil diese Datei existiert, richtet Cloudflare beim Deploy nichts automatisch ein
+// (kein @astrojs/cloudflare-Adapter nötig).
+{
+  // Muss genau dem Namen des Workers im Cloudflare-Dashboard entsprechen
+  "name": "examsite",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unbekannte Adressen zeigen die 404-Seite (falls es eine gibt)
+    "not_found_handling": "404-page"
+  }
+}

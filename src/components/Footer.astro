@@ -4,6 +4,44 @@ import ThemeToggle from "./ThemeToggle.astro";
 import { TYPEN, istDeaktiviert } from "../data/filter";
 
 const jahr = new Date().getFullYear();
+
+// GitHub-Profile der Entwickler*innen
+const devs = ["Maulwurf-1425", "Max100924", "relativeuniverse-dev"];
+
+type Eintrag = { text: string; href?: string; extern?: boolean };
+
+// Spalten im Footer. Auf dem Handy wird jede Spalte zu einem einklappbaren Bereich.
+const spalten: { titel: string; eintraege: Eintrag[] }[] = [
+  {
+    titel: "Arbeiten",
+    eintraege: [
+      { text: "Alle Arbeiten", href: "/arbeiten" },
+      ...Object.entries(TYPEN).map(([id, label]) =>
+        istDeaktiviert(id) ? { text: `${label} (bald)` } : { text: label, href: `/arbeiten?typ=${id}` },
+      ),
+    ],
+  },
+  {
+    titel: "Hilfe",
+    eintraege: [
+      { text: "So geht's", href: "/#so-gehts" },
+      { text: "FAQ", href: "/#faq" },
+      { text: "Arbeit entfernen lassen", href: "#" },
+      { text: "Kontakt", href: "#" },
+    ],
+  },
+  {
+    titel: "Rechtliches",
+    eintraege: [
+      { text: "Impressum", href: "#" },
+      { text: "Datenschutz", href: "#" },
+    ],
+  },
+  {
+    titel: "Entwickelt von",
+    eintraege: devs.map((name) => ({ text: name, href: `https://github.com/${name}`, extern: true })),
+  },
+];
 ---
 
 <footer class="site-footer">
@@ -17,45 +55,72 @@ const jahr = new Date().getFullYear();
         </div>
       </div>
 
-      <div class="cols" data-hinweis-links>
-        <div>
-          <h3>Arbeiten</h3>
-          <ul>
-            <li><a href="/arbeiten">Alle Arbeiten</a></li>
-            {
-              Object.entries(TYPEN).map(([id, label]) => (
-                <li>
-                  {istDeaktiviert(id) ? (
-                    <span class="off">{label} (bald)</span>
-                  ) : (
-                    <a href={`/arbeiten?typ=${id}`}>{label}</a>
-                  )}
-                </li>
-              ))
-            }
-          </ul>
-        </div>
-        <div>
-          <h3>Hilfe</h3>
-          <ul>
-            <li><a href="/#so-gehts">So geht's</a></li>
-            <li><a href="/#faq">FAQ</a></li>
-            <li><a href="#">Arbeit entfernen lassen</a></li>
-            <li><a href="#">Kontakt</a></li>
-          </ul>
-        </div>
-        <div>
-          <h3>Rechtliches</h3>
-          <ul>
-            <li><a href="#">Impressum</a></li>
-            <li><a href="#">Datenschutz</a></li>
-          </ul>
-        </div>
+      <div class="cols">
+        {
+          spalten.map((s) => (
+            <details class="spalte" open>
+              <summary>
+                <h3>{s.titel}</h3>
+                <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <ul>
+                {s.eintraege.map((e) => (
+                  <li>
+                    {e.href ? (
+                      <a href={e.href} {...(e.extern ? { target: "_blank", rel: "noopener" } : {})}>
+                        {e.text}
+                      </a>
+                    ) : (
+                      <span class="off">{e.text}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))
+        }
       </div>
+      <!-- Auf dem Handy starten die Bereiche zugeklappt, am PC sind sie immer offen.
+           Vor dem ersten Zeichnen gesetzt, damit nichts aufklappt und wieder zuspringt. -->
+      <script is:inline>
+        (function () {
+          var handy = matchMedia("(max-width: 640px)");
+          var bereiche = document.querySelectorAll(".site-footer .spalte");
+          var setze = function () {
+            bereiche.forEach(function (d) { d.open = !handy.matches; });
+          };
+          setze();
+          handy.addEventListener("change", setze);
+          // Am PC lassen sich die Spalten nicht zuklappen
+          bereiche.forEach(function (d) {
+            d.querySelector("summary").addEventListener("click", function (e) {
+              if (!handy.matches) e.preventDefault();
+            });
+          });
+        })();
+      </script>
     </div>
 
     <div class="bottom">
-      <span>© {jahr} EXAM</span>
+      <div class="bottom-links">
+        <span>© {jahr} EXAMEN</span>
+        <a class="social" href="https://github.com/ExamenTeam/EXAMsite" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+          </svg>
+          Code auf GitHub
+        </a>
+        <a class="social" href="https://www.instagram.com/examenteam" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+            <circle cx="12" cy="12" r="4.2"></circle>
+            <circle cx="17.4" cy="6.6" r="0.6" fill="currentColor"></circle>
+          </svg>
+          @examenteam
+        </a>
+      </div>
       <span>Von Schüler*innen für Schüler*innen.</span>
     </div>
   </div>
@@ -72,7 +137,7 @@ const jahr = new Date().getFullYear();
   }
   .top {
     display: grid;
-    grid-template-columns: 1.2fr 2fr;
+    grid-template-columns: 1fr 2.4fr;
     gap: 48px;
   }
   .about p {
@@ -82,8 +147,27 @@ const jahr = new Date().getFullYear();
   }
   .cols {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
+  }
+  /* Am PC wirkt die Überschrift wie bisher, ohne Pfeil und nicht klickbar */
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    list-style: none;
+    cursor: default;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .chevron {
+    display: none;
+    flex-shrink: 0;
+    color: var(--page-muted);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   h3 {
     font-family: var(--f-label);
@@ -91,7 +175,6 @@ const jahr = new Date().getFullYear();
     font-weight: 700;
     text-transform: lowercase;
     letter-spacing: 0;
-    margin-bottom: 14px;
   }
   ul {
     list-style: none;
@@ -132,7 +215,32 @@ const jahr = new Date().getFullYear();
     font-size: 14px;
     color: var(--page-muted);
   }
+  .bottom-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+  }
+  .social {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .social:hover {
+    color: var(--page-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
+  @media (max-width: 1000px) {
+    .cols {
+      grid-template-columns: 1fr 1fr;
+      row-gap: 32px;
+    }
+  }
   @media (max-width: 760px) {
     .top {
       grid-template-columns: 1fr;
@@ -141,9 +249,37 @@ const jahr = new Date().getFullYear();
       flex-direction: column;
     }
   }
-  @media (max-width: 480px) {
+  /* Handy: jede Spalte ein einklappbarer Bereich, durch Linien getrennt */
+  @media (max-width: 640px) {
     .cols {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      border-top: 1px solid var(--page-line);
+    }
+    .spalte {
+      border-bottom: 1px solid var(--page-line);
+    }
+    summary {
+      min-height: 52px;
+      margin-bottom: 0;
+      cursor: pointer;
+    }
+    summary h3 {
+      font-size: 14px;
+    }
+    .chevron {
+      display: block;
+    }
+    .spalte[open] .chevron {
+      transform: rotate(180deg);
+    }
+    .spalte ul {
+      padding-bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
     }
   }
 </style>

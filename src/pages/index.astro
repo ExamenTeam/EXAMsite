@@ -7,20 +7,21 @@ import Particles from "../components/Particles.astro";
 import PixelForm from "../components/PixelForm.astro";
 import { formSvg, formVerhaeltnis, type Form } from "../data/formen";
 import { TYPEN, TYP_TON, tonStil, type Ton, type TypId } from "../data/filter";
-import { alleArbeiten, lehrerAus } from "../lib/arbeiten";
+import { alleArbeiten } from "../lib/arbeiten";
+import newsText from "../../news.md?raw";
 
 const email = "examenteam@proton.me";
 
 const arbeiten = await alleArbeiten();
 const neueste = arbeiten.slice(0, 6);
-const lehrer = lehrerAus(arbeiten);
 
-// Ausschnitt oben rechts in der Kachel, je Arbeitstyp eine Form aus Vierecken
+// Ausschnitt oben rechts in der Kachel, je Aufgabentyp eine Form aus Vierecken
 const AUSSCHNITT: Record<TypId, Form> = {
   arbeit: "stern",
   test: "dreieck",
+  arbeitsblatt: "raute",
 };
-const AUSSCHNITT_BREITE = 112; // px
+const AUSSCHNITT_BREITE = 88; // px
 
 const ausschnittStil = (id: TypId) => {
   const form = AUSSCHNITT[id];
@@ -31,6 +32,7 @@ const ausschnittStil = (id: TypId) => {
 const typBeschreibung: Record<TypId, string> = {
   arbeit: "Die großen. Klassenarbeiten und Klausuren.",
   test: "Die kleinen. Gut für zwischendurch.",
+  arbeitsblatt: "Aus dem Unterricht. Zum Üben und Wiederholen.",
 };
 
 const schritte = [
@@ -51,9 +53,14 @@ const schritte = [
   },
 ];
 
-// Was gerade passiert. Neue Einträge einfach oben hinzufügen,
-// z. B. { wann: "01.12.2026", text: "Die ersten Arbeiten sind online." }
-const neuigkeiten: { wann: string; text: string }[] = [];
+// Neuigkeiten kommen aus news.md im Hauptordner: jede Zeile "- TT.MM.JJJJ: Text".
+// Die Reihenfolge bleibt wie in der Datei (neueste oben). Angezeigt werden die neuesten acht.
+const neuigkeiten = newsText
+  .split(/\r?\n/)
+  .map((zeile) => zeile.match(/^\s*[-*]\s+([^:]{1,24}?)\s*:\s*(.+?)\s*$/))
+  .filter((t): t is RegExpMatchArray => t !== null)
+  .map((t) => ({ wann: t[1], text: t[2] }))
+  .slice(0, 8);
 
 const faq = [
   {
@@ -94,12 +101,12 @@ const faq = [
       <p class="lead">Alte Arbeiten und Tests. Zum Üben, bevor es zählt.</p>
 
       <div class="search-wrap">
-        <SearchBar lehrer={lehrer} verstecken={["lehrer"]} />
+        <SearchBar />
       </div>
     </div>
   </section>
 
-  <!-- Warum es EXAM gibt -->
+  <!-- Warum es EXAMEN gibt -->
   <section class="wrap">
     <div class="statement sheet">
       <p class="h-display">
@@ -111,7 +118,7 @@ const faq = [
         Dabei stehen die besten Übungsaufgaben längst in alten Arbeiten.{" "}
         <span class="dim">Wir sammeln sie für dich.</span>
       </p>
-      <span class="spec">euer exam-team</span>
+      <span class="spec">euer examen-team</span>
     </div>
   </section>
 
@@ -125,9 +132,21 @@ const faq = [
 
       {
         neueste.length > 0 ? (
-          <div class="grid-cards">
+          <div class="grid-cards" id="neu-liste" data-ansicht="karten">
             {neueste.map((a) => <ArbeitCard arbeit={a} />)}
           </div>
+          <!-- Kein Umschalter hier: auf dem Handy Liste, am PC Karten (vor dem ersten Zeichnen gesetzt) -->
+          <script is:inline>
+            (function () {
+              var liste = document.getElementById("neu-liste");
+              var handy = matchMedia("(max-width: 640px)");
+              var setze = function () {
+                liste.dataset.ansicht = handy.matches ? "liste" : "karten";
+              };
+              setze();
+              handy.addEventListener("change", setze);
+            })();
+          </script>
         ) : (
           <EmptyState
             titel="Hier kommen bald die ersten Arbeiten hin."
@@ -165,7 +184,7 @@ const faq = [
                       <div class="v-chips">
                         <span>Klasse 8</span>
                         <span class="on">Mathematik</span>
-                        <span>Fr. Becker</span>
+                        <span>Test</span>
                         <span class="on">Arbeit</span>
                       </div>
                     )}
@@ -198,11 +217,11 @@ const faq = [
     </div>
   </section>
 
-  <!-- Arbeitstypen -->
+  <!-- Aufgabentypen -->
   <section class="section">
     <div class="wrap">
       <div class="section-head">
-        <h2 class="h-display">Arbeitstypen.</h2>
+        <h2 class="h-display">Aufgabentypen.</h2>
         <PixelForm form="raute" farbe="sky" pixel={6} class="deko-inline" />
       </div>
 
@@ -374,7 +393,7 @@ const faq = [
     text-align: left;
   }
 
-  /* ---------- Warum es EXAM gibt ---------- */
+  /* ---------- Warum es EXAMEN gibt ---------- */
   .statement {
     padding: clamp(32px, 6vw, 72px);
   }
@@ -569,19 +588,19 @@ const faq = [
       center / 10px no-repeat;
   }
 
-  /* ---------- Arbeitstypen ---------- */
-  /* Zwei große Kacheln: Arbeit und Test */
+  /* ---------- Aufgabentypen ---------- */
+  /* Drei Kacheln nebeneinander: Arbeit, Test, Arbeitsblatt */
   .types {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 16px;
   }
   .type {
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 340px;
-    padding: 32px;
+    min-height: 320px;
+    padding: 28px;
     background: var(--tone);
     color: var(--ink);
     border-radius: var(--radius-lg);
@@ -596,8 +615,8 @@ const faq = [
   .type::after {
     content: "";
     position: absolute;
-    top: 32px;
-    right: 32px;
+    top: 28px;
+    right: 28px;
     width: var(--hole-w);
     height: var(--hole-h);
     background: var(--bg);
@@ -607,15 +626,15 @@ const faq = [
   }
   .type h3 {
     margin-top: auto;
-    font-size: clamp(44px, 6vw, 76px);
+    font-size: clamp(32px, 3.2vw, 42px);
   }
-  /* Immer Platz für zwei Zeilen, damit Überschrift und Link in beiden Kacheln gleich hoch sitzen */
+  /* Immer Platz für zwei Zeilen, damit Überschrift und Link in allen Kacheln gleich hoch sitzen */
   .type p {
     max-width: 30ch;
     min-height: 3em;
     margin-top: 10px;
     color: var(--text-2);
-    font-size: 18px;
+    font-size: 17px;
   }
   .type .link {
     margin-top: 22px;
@@ -759,7 +778,8 @@ const faq = [
 
   /* ---------- Responsive ---------- */
   @media (max-width: 960px) {
-    .steps {
+    .steps,
+    .types {
       grid-template-columns: 1fr;
     }
     .faq-wrap {

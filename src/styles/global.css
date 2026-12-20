@@ -41,6 +41,7 @@
   --page-ink: var(--ink);
   --page-muted: var(--muted);
   --page-line: var(--line);
+  --page-link: var(--brand); /* Textlinks auf dem Hintergrund */
 
   /* Punktraster im Hintergrund */
   --grid-dot: rgba(24, 35, 61, 0.2); /* normale Punkte */
@@ -78,6 +79,7 @@
   --page-ink: #f3f2f7;
   --page-muted: #a9adbd;
   --page-line: rgba(255, 255, 255, 0.12);
+  --page-link: var(--mark-on-solid);
 }
 
 * {
@@ -133,6 +135,16 @@ html:has(dialog[open]) {
   display: none !important;
 }
 
+/* Nur für Screenreader sichtbar */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 img {
   display: block;
   max-width: 100%;
@@ -186,7 +198,7 @@ img {
   font-family: var(--f-label);
   font-size: 14px;
   font-weight: 600;
-  color: var(--brand);
+  color: var(--page-link);
   text-decoration: none;
 }
 .link::after {

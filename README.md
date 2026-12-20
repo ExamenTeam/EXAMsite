@@ -1,8 +1,8 @@
-# EXAM
+# EXAMEN
 
-Alte Arbeiten und Tests zum Lernen, sortiert nach Klasse, Fach, Lehrkraft und Arbeitstyp.
+Alte Arbeiten und Tests zum Lernen, sortiert nach Klasse, Fach und Aufgabentyp, mit Stichwortsuche.
 
-**Stack:** [Astro](https://astro.build) (statische Seite) · Cloudflare R2 (PDFs und Vorschaubilder) · Cloudflare Pages (Hosting)
+**Stack:** [Astro](https://astro.build) (statische Seite) · Firebase Realtime Database (Angaben zu den Arbeiten) · Google Drive (PDFs) · Cloudflare Pages (Hosting)
 
 ## Entwicklung
 
@@ -13,27 +13,25 @@ npm run build    # baut die Seite nach dist/
 npm run check    # Typprüfung
 ```
 
-Für die Dateien `.env.example` nach `.env` kopieren und `PUBLIC_FILES_URL` auf die öffentliche URL des R2-Buckets setzen. Ohne diese Angabe werden Dateien aus `public/files/` geladen.
+Die Arbeiten werden beim Start bzw. beim Bauen aus Firebase geladen. Nach Änderungen in Firebase den Dev-Server neu starten. Eine andere Datenbank lässt sich über `FIREBASE_DB_URL` in einer `.env` angeben (siehe `.env.example`).
 
 ## Struktur
 
 ```
 src/
-  content/arbeiten/   eine JSON-Datei pro Arbeit
-  content.config.ts   Schema für die Arbeiten
-  data/filter.ts      Klassen, Fächer, Arbeitstypen (Filterwerte)
-  lib/arbeiten.ts     Arbeiten laden, Datei-URLs bauen
-  components/         Header, Footer, Suchleiste, Karten, Kästchen-Hintergrund
-  pages/              index (Landingpage), arbeiten (Archiv mit Filtern)
-prototypes/           alte HTML-Entwürfe
+  content.config.ts      Schema für die Arbeiten
+  lib/firebase-loader.ts lädt die Arbeiten beim Bauen aus Firebase
+  lib/drive.ts           Download-, Ansichts- und Vorschaulinks aus der Drive-Datei-ID
+  data/filter.ts         Klassen, Fächer, Aufgabentypen (Filterwerte)
+  components/            Header, Footer, Suchleiste, Karten, Kästchen-Hintergrund
+  pages/                 index (Startseite), arbeiten (Liste mit Filtern), arbeiten/[id] (Detailseite)
+prototypes/              alte HTML-Entwürfe
 ```
 
 ## Eine Arbeit hinzufügen
 
-Bis das Upload-Script steht, von Hand:
-
-1. PDF und Vorschaubild (WebP, erste Seite) in den R2-Bucket hochladen, z. B. nach `2025/mathe-8-arbeit-becker-1.pdf`.
-2. Eine JSON-Datei in `src/content/arbeiten/` anlegen:
+1. **PDF in Google Drive hochladen** (Team-Account) und freigeben: *Teilen → Allgemeiner Zugriff → Jeder mit dem Link → Betrachter*. Den Link kopieren.
+2. **In Firebase eintragen:** Realtime Database → unter `arbeiten` einen neuen Eintrag anlegen. Der Schlüssel wird die Adresse der Detailseite, z. B. `mathe-8-lineare-funktionen` → `/arbeiten/mathe-8-lineare-funktionen`. Nur Kleinbuchstaben, Zahlen und Bindestriche.
 
 ```json
 {
@@ -44,12 +42,34 @@ Bis das Upload-Script steht, von Hand:
   "lehrer": "Fr. Becker",
   "jahr": 2025,
   "seiten": 2,
-  "pdf": "2025/mathe-8-arbeit-becker-1.pdf",
-  "vorschau": "2025/mathe-8-arbeit-becker-1.webp",
+  "drive": "https://drive.google.com/file/d/1AbC.../view?usp=sharing",
   "hinzugefuegt": "2026-12-01"
 }
 ```
 
-Erlaubte Werte für `fach` und `typ` stehen in `src/data/filter.ts`. Ein falscher Wert lässt den Build mit einer Fehlermeldung abbrechen.
+3. **Seite neu bauen lassen:** den Deploy Hook von Cloudflare Pages aufrufen (oder einen Commit pushen). Nach etwa einer Minute ist die Arbeit online.
+
+- `klasse`: 5 bis 13 (11 = EF, 12 = Q1, 13 = Q2), als Zahl ohne Anführungszeichen
+- `fach` und `typ`: erlaubte Werte stehen in `src/data/filter.ts`
+- `drive`: der ganze Freigabelink oder nur die Datei-ID
+- `lehrer` ist optional
+
+Ein fehlerhafter Eintrag wird beim Bauen übersprungen und im Build-Log gemeldet, die restliche Seite geht trotzdem online.
 
 **Vor dem Veröffentlichen:** Einwilligung der Lehrkraft einholen, Namen und Noten von Schüler*innen schwärzen.
+
+## Firebase-Regeln
+
+Lesen darf jede*r (die Daten sind öffentlich), schreiben nur über die Firebase-Konsole:
+
+```json
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "arbeiten": {
+      ".read": true
+    }
+  }
+}
+```

@@ -13,7 +13,7 @@ const links = [
 <header class="site-header">
   <div class="wrap">
     <div class="left">
-      <a href="/" class="brand" aria-label="EXAM Startseite"><Logo /></a>
+      <a href="/" class="brand" aria-label="EXAMEN Startseite"><Logo /></a>
       <nav class="nav-desktop" aria-label="Hauptnavigation">
         {links.map((l) => <a href={l.href}>{l.text}</a>)}
       </nav>
@@ -207,6 +207,28 @@ const links = [
     }
     .menu-btn {
       display: grid;
+    }
+  }
+  /* Schmale Handys: Logo etwas kleiner, damit Button und Menü daneben Platz haben */
+  @media (max-width: 420px) {
+    .brand :global(.icon) {
+      height: 26px;
+    }
+    .brand :global(.word) {
+      height: 13px;
+    }
+    .brand :global(.logo) {
+      gap: 7px;
+    }
+    .site-header > .wrap {
+      gap: 8px;
+    }
+    .right {
+      gap: 8px;
+    }
+    .right .btn {
+      padding: 8px 12px;
+      font-size: 13px;
     }
   }
   @media (min-width: 1001px) {

@@ -2,15 +2,15 @@
 import Dropdown from "./Dropdown.astro";
 import { FACH_GRUPPEN, FAECHER, KLASSEN, TYPEN, istDeaktiviert, klasseLang } from "../data/filter";
 
-type FilterName = "klasse" | "fach" | "lehrer" | "typ";
+type FilterName = "klasse" | "fach" | "typ";
 
 interface Props {
-  lehrer: string[];
-  /** Filter, die zwar im Formular bleiben, aber nicht angezeigt werden */
-  verstecken?: FilterName[];
+  /** Zusätzlich ein Feld für die Stichwortsuche anzeigen (Parameter "q").
+      Darüber findet man auch Lehrkräfte, einen eigenen Filter dafür gibt es bewusst nicht. */
+  stichwort?: boolean;
 }
 
-const { lehrer, verstecken = [] } = Astro.props;
+const { stichwort = false } = Astro.props;
 
 const felder: {
   name: FilterName;
@@ -40,22 +40,14 @@ const felder: {
     ton: "var(--mint)",
   },
   {
-    name: "lehrer",
-    label: "Lehrkraft",
-    alle: "Alle Lehrkräfte",
-    optionen: lehrer.map((l) => [l, l]),
-    ton: "var(--sky)",
-  },
-  {
     name: "typ",
-    label: "Arbeitstyp",
+    label: "Aufgabentyp",
     alle: "Alle Typen",
     optionen: Object.entries(TYPEN).map(([id, text]) => [id, text, istDeaktiviert(id)]),
     ton: "var(--peach)",
   },
 ];
 
-const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
 ---
 
 <form
@@ -63,8 +55,26 @@ const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
   action="/arbeiten"
   method="get"
   role="search"
-  style={`--felder: ${sichtbar}`}
+  style={`--felder: ${felder.length}`}
 >
+  {
+    stichwort && (
+      <label class="stichwort">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <span class="sr-only">Stichwort</span>
+        <input
+          type="search"
+          name="q"
+          placeholder="Stichwort, z. B. Bruchrechnung"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
+      </label>
+    )
+  }
   {
     felder.map((f) => (
       <Dropdown
@@ -75,7 +85,6 @@ const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
         gruppen={f.gruppen}
         ton={f.ton}
         spalten={f.spalten}
-        hidden={verstecken.includes(f.name)}
       />
     ))
   }
@@ -99,6 +108,50 @@ const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
     font-size: 16px;
   }
 
+  /* Stichwortsuche: eigene Zeile über den Filtern */
+  .stichwort {
+    grid-column: 1 / -1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+  }
+  .stichwort svg {
+    position: absolute;
+    left: 16px;
+    pointer-events: none;
+  }
+  .stichwort input {
+    width: 100%;
+    min-height: 54px;
+    padding: 0 16px 0 46px;
+    border: 1.5px solid transparent;
+    border-radius: var(--radius);
+    background: var(--field);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px; /* ab 16 px zoomt iOS beim Antippen nicht hinein */
+    font-weight: 600;
+    outline: none;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .stichwort input::placeholder {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .stichwort input:hover {
+    background: var(--sky);
+  }
+  .stichwort input:focus {
+    background: var(--paper);
+    border-color: var(--ink);
+  }
+  .stichwort:focus-within {
+    color: var(--ink);
+  }
+
   @media (max-width: 520px) {
     .search {
       grid-template-columns: 1fr;
@@ -109,9 +162,17 @@ const sichtbar = felder.filter((f) => !verstecken.includes(f.name)).length;
 <script>
   // Leere Filter nicht mitschicken, damit die URL sauber bleibt
   for (const form of document.querySelectorAll<HTMLFormElement>("form.search")) {
-    const inputs = form.querySelectorAll<HTMLInputElement>("input[type=hidden]");
+    const inputs = form.querySelectorAll<HTMLInputElement>("input[type=hidden], input[name=q]");
+
+    // Stichwort aus der URL übernehmen (z. B. /arbeiten?q=bruch)
+    const q = form.querySelector<HTMLInputElement>("input[name=q]");
+    if (q) q.value = new URLSearchParams(location.search).get("q") ?? "";
+
     form.addEventListener("submit", () => {
       inputs.forEach((i) => (i.disabled = !i.value));
+      // Gleich wieder aktivieren: Die Daten sind dann schon erfasst, und falls die Seite
+      // das Absenden abfängt (Sofort-Filtern auf /arbeiten), bleiben die Felder nutzbar.
+      setTimeout(() => inputs.forEach((i) => (i.disabled = false)));
     });
     // Beim Zurück-Navigieren wieder aktivieren
     window.addEventListener("pageshow", () => {

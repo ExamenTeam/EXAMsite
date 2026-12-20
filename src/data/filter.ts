@@ -4,6 +4,7 @@
 export const TYPEN = {
   arbeit: "Arbeit",
   test: "Test",
+  arbeitsblatt: "Arbeitsblatt",
 } as const;
 
 export const FAECHER = {
@@ -41,7 +42,7 @@ export const klasseKurz = (k: number) => OBERSTUFE[k] ?? `Kl. ${k}`;
 
 export type TypId = keyof typeof TYPEN;
 
-// Arbeitstypen, die angezeigt, aber noch nicht auswählbar sind ("Bald verfügbar").
+// Aufgabentypen, die angezeigt, aber noch nicht auswählbar sind ("Bald verfügbar").
 // Zum Deaktivieren einfach in die Liste eintragen.
 export const TYPEN_DEAKTIVIERT: TypId[] = [];
 
@@ -51,10 +52,11 @@ export type FachId = keyof typeof FAECHER;
 
 export type Ton = "lavender" | "mint" | "peach" | "sky" | "butter";
 
-// Farbton pro Arbeitstyp, wird in Karten und Kacheln verwendet.
+// Farbton pro Aufgabentyp, wird in Karten und Kacheln verwendet.
 export const TYP_TON: Record<TypId, Ton> = {
   arbeit: "lavender",
   test: "mint",
+  arbeitsblatt: "peach",
 };
 
 /** Inline-Style für ein Element in einem Farbton: Fläche (--tone) und Akzent (--tone-pop). */

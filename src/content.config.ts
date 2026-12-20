@@ -1,12 +1,14 @@
 import { defineCollection } from "astro:content";
-import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { FAECHER, KLASSEN, TYPEN, keysOf } from "./data/filter";
+import { firebaseLoader } from "./lib/firebase-loader";
+import { driveId } from "./lib/drive";
 
-// Eine JSON-Datei pro Arbeit in src/content/arbeiten/.
-// PDF und Vorschaubild liegen im R2-Bucket, hier steht nur der Pfad darin.
+// Ein Eintrag pro Arbeit in der Firebase Realtime Database unter "arbeiten".
+// Der Schlüssel des Eintrags wird die Adresse der Detailseite (/arbeiten/<schlüssel>).
+// Das PDF liegt in Google Drive, hier steht nur der Freigabelink oder die Datei-ID.
 const arbeiten = defineCollection({
-  loader: glob({ pattern: "**/*.json", base: "./src/content/arbeiten" }),
+  loader: firebaseLoader("arbeiten"),
   schema: z.object({
     titel: z.string(),
     klasse: z
@@ -19,8 +21,7 @@ const arbeiten = defineCollection({
     lehrer: z.string().optional(),
     jahr: z.number().int(),
     seiten: z.number().int().positive(),
-    pdf: z.string(),
-    vorschau: z.string(),
+    drive: z.string().min(10).transform(driveId),
     hinzugefuegt: z.coerce.date(),
   }),
 });

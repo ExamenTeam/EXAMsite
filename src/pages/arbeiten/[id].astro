@@ -1,0 +1,245 @@
+---
+// Detailseite einer Arbeit: Vorschau, alle Angaben und der Download.
+import type { CollectionEntry } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { FAECHER, TYPEN, TYP_TON, klasseLang, tonStil } from "../../data/filter";
+import { alleArbeiten } from "../../lib/arbeiten";
+import { driveAnsicht, driveDownload, driveVorschaubild } from "../../lib/drive";
+
+export async function getStaticPaths() {
+  const arbeiten = await alleArbeiten();
+  return arbeiten.map((arbeit) => ({ params: { id: arbeit.id }, props: { arbeit } }));
+}
+
+interface Props {
+  arbeit: CollectionEntry<"arbeiten">;
+}
+
+const { data } = Astro.props.arbeit;
+
+const angaben: [string, string | number][] = [
+  ["Fach", FAECHER[data.fach]],
+  ["Klasse", klasseLang(data.klasse)],
+  ["Aufgabentyp", TYPEN[data.typ]],
+  ...(data.lehrer ? [["Lehrkraft", data.lehrer] as [string, string]] : []),
+  ["Jahr", data.jahr],
+  ["Umfang", `${data.seiten} ${data.seiten === 1 ? "Seite" : "Seiten"}`],
+  ["Online seit", data.hinzugefuegt.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })],
+];
+---
+
+<Base
+  title={`${data.titel} · EXAMEN`}
+  description={`${TYPEN[data.typ]} in ${FAECHER[data.fach]}, ${klasseLang(data.klasse)}. Kostenlos als PDF herunterladen.`}
+>
+  <section class="detail" style={tonStil(TYP_TON[data.typ])}>
+    <div class="wrap">
+      <a class="link zurueck" href="/arbeiten" id="zurueck">alle arbeiten</a>
+
+      <div class="layout">
+        <div class="info">
+          <div class="chips">
+            <span class="chip chip-tone">{TYPEN[data.typ]}</span>
+            <span class="chip">{FAECHER[data.fach]}</span>
+          </div>
+          <h1 class="h-display">{data.titel}</h1>
+
+          <div class="sheet karte">
+            <dl>
+              {
+                angaben.map(([name, wert]) => (
+                  <div>
+                    <dt>{name}</dt>
+                    <dd>{wert}</dd>
+                  </div>
+                ))
+              }
+            </dl>
+
+            <a class="btn btn-ink download" href={driveDownload(data.drive)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path>
+              </svg>
+              PDF herunterladen
+            </a>
+          </div>
+        </div>
+
+        <a class="vorschau" href={driveAnsicht(data.drive)} target="_blank" rel="noopener" aria-label={`${data.titel} im Browser ansehen`}>
+          <img src={driveVorschaubild(data.drive, 1000)} alt={`Erste Seite: ${data.titel}`} referrerpolicy="no-referrer" />
+          <span class="vorschau-hinweis">im browser ansehen</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .detail {
+    padding: 48px 0 112px;
+  }
+  .zurueck {
+    flex-direction: row-reverse;
+  }
+  /* Pfeil nach links statt nach rechts */
+  .zurueck::after {
+    content: "‹";
+  }
+  .zurueck:hover::after {
+    transform: translateX(-2px);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    margin-top: 28px;
+  }
+
+  /* ---------- Angaben ---------- */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--f-label);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: lowercase;
+  }
+  .chip-tone {
+    background: var(--tone);
+    border-color: var(--edge);
+  }
+  h1 {
+    margin-top: 14px;
+    font-size: clamp(34px, 4.6vw, 56px);
+  }
+
+  .karte {
+    margin-top: 28px;
+    padding: 8px 24px 24px;
+  }
+  dl > div {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    font-family: var(--f-label);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: lowercase;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+  dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .download {
+    width: 100%;
+    min-height: 54px;
+    margin-top: 22px;
+    font-size: 16px;
+  }
+
+  /* ---------- Vorschau ---------- */
+  .vorschau {
+    position: relative;
+    display: block;
+    padding: 28px 28px 0;
+    background: var(--tone);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    text-decoration: none;
+  }
+  .vorschau img {
+    width: 100%;
+    aspect-ratio: 210 / 297; /* A4 */
+    object-fit: cover;
+    object-position: top;
+    background: var(--paper);
+    border-radius: 2px 2px 0 0;
+    box-shadow: var(--float);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .vorschau:hover img {
+    transform: translateY(-6px);
+  }
+  .vorschau-hinweis {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--f-label);
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+  }
+  .vorschau:hover .vorschau-hinweis,
+  .vorschau:focus-visible .vorschau-hinweis {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vorschau:hover img,
+    .vorschau-hinweis {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .vorschau {
+      max-width: 440px;
+    }
+    /* Auf Touch-Geräten gibt es kein Hover: Hinweis immer zeigen */
+    .vorschau-hinweis {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .detail {
+      padding: 32px 0 72px;
+    }
+    .karte {
+      padding: 4px 18px 20px;
+    }
+    dl > div {
+      grid-template-columns: 110px minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  // "Alle Arbeiten" führt zurück zur vorherigen Suche, wenn man von dort kam
+  const zurueck = document.getElementById("zurueck") as HTMLAnchorElement | null;
+  try {
+    const vorher = new URL(document.referrer);
+    if (zurueck && vorher.origin === location.origin && vorher.pathname === "/arbeiten") {
+      zurueck.href = vorher.pathname + vorher.search;
+    }
+  } catch {}
+</script>
